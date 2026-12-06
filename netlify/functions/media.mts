@@ -1,9 +1,9 @@
 import type { Config } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
-import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../../db/index.js";
-import { liveSessions, mediaComments, mediaCommentReactions, mediaFollows, mediaPosts, mediaReactions, mediaReposts, profiles } from "../../db/schema.js";
+import { calls, liveSessions, mediaComments, mediaCommentReactions, mediaFollows, mediaPosts, mediaReactions, mediaReposts, messages, profiles } from "../../db/schema.js";
 import { requireAccount } from "../../lib/account.js";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -109,6 +109,19 @@ export default async function handler(req: Request) {
       const live = liveIsFresh(session[0]) ? { title: session[0].title, url: `/Live/${encodeURIComponent(userId)}/` } : null;
       return json({ profile: { id: profile.userId, name: profile.name, followers: followers.length, following: following.length, isFollowing: follows.length > 0, isSelf: profile.userId === account.id, live }, posts: await shapePosts(posts, account.id) });
     }
+    if (req.method === "GET" && action.startsWith("live/frame/")) {
+      const userId = clean(decodeURIComponent(action.slice(11)), 120);
+      if (!userId) return new Response("Not found", { status: 404 });
+      const frame = await files.get(`live-frame/${userId}`, { type: "arrayBuffer" });
+      if (!frame) return new Response("Not found", { status: 404 });
+      return new Response(frame, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "no-store, max-age=0",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     if (action === "live/status" && req.method === "GET") {
       const userId = clean(url.searchParams.get("userId"), 120);
       const [profile] = await db.select({ id: profiles.userId, name: profiles.name }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
@@ -137,17 +150,214 @@ export default async function handler(req: Request) {
     if (action === "live/start" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       const title = clean(body.title, 100) || `${account.name} is live`;
-      const peerId = clean(body.peerId, 180);
-      if (!peerId) return json({ error: "A live connection is required." }, 400);
-      await db.insert(liveSessions).values({ userId: account.id, title, peerId }).onConflictDoUpdate({ target: liveSessions.userId, set: { title, peerId, lastHeartbeat: sql`now()` } });
-      return json({ ok: true, url: `/Live/${encodeURIComponent(account.id)}/` });
+      const sessionId = clean(body.sessionId || body.peerId, 180) || randomUUID();
+      const roomKey = `live:${account.id}`;
+      await Promise.all([
+        db.insert(liveSessions).values({ userId: account.id, title, peerId: sessionId }).onConflictDoUpdate({
+          target: liveSessions.userId,
+          set: { title, peerId: sessionId, lastHeartbeat: sql`now()`, startedAt: sql`now()` },
+        }),
+        db.delete(calls).where(eq(calls.calleeId, roomKey)),
+        db.delete(messages).where(eq(messages.room, roomKey)),
+      ]);
+      return json({ ok: true, sessionId, url: `/Live/${encodeURIComponent(account.id)}/` });
     }
     if (action === "live/heartbeat" && req.method === "POST") {
-      await db.update(liveSessions).set({ lastHeartbeat: sql`now()` }).where(eq(liveSessions.userId, account.id));
+      const body = await req.json().catch(() => ({}));
+      const roomKey = `live:${account.id}`;
+      const after = Number(body.after ?? 0);
+      const updates: Promise<unknown>[] = [
+        db.update(liveSessions).set({ lastHeartbeat: sql`now()` }).where(eq(liveSessions.userId, account.id)),
+      ];
+      if (typeof body.frame === "string" && body.frame.startsWith("data:image/jpeg;base64,")) {
+        const b64 = body.frame.slice("data:image/jpeg;base64,".length);
+        if (b64.length > 0 && b64.length < 350_000) {
+          updates.push(files.set(`live-frame/${account.id}`, Buffer.from(b64, "base64")));
+        }
+      }
+      if (Array.isArray(body.answers)) {
+        for (const item of body.answers.slice(0, 12)) {
+          const id = Number(item?.id);
+          const answer = typeof item?.answer === "string" ? item.answer.slice(0, 20_000) : "";
+          if (Number.isInteger(id) && id > 0 && answer) {
+            updates.push(
+              db.update(calls).set({ answer, status: "connected" }).where(and(eq(calls.id, id), eq(calls.calleeId, roomKey))),
+            );
+          }
+        }
+      }
+      await Promise.all(updates);
+      const [signalRows, chatRows] = await Promise.all([
+        db.select().from(calls).where(eq(calls.calleeId, roomKey)).orderBy(asc(calls.id)),
+        db
+          .select()
+          .from(messages)
+          .where(after > 0 ? and(eq(messages.room, roomKey), gt(messages.id, after)) : eq(messages.room, roomKey))
+          .orderBy(asc(messages.id))
+          .limit(100),
+      ]);
+      const now = Date.now();
+      const freshSignals = signalRows.filter((row) => now - new Date(row.createdAt).getTime() < 20_000);
+      const staleIds = signalRows.filter((row) => now - new Date(row.createdAt).getTime() >= 20_000).map((r) => r.id);
+      if (staleIds.length) {
+        await db.delete(calls).where(inArray(calls.id, staleIds));
+      }
+      const uniqueViewers = new Set(freshSignals.map((r) => r.callerId));
+      const offers = freshSignals
+        .filter((r) => r.status === "ringing" && r.offer && !r.answer)
+        .map((r) => ({ id: r.id, viewerId: r.callerId, name: r.kind, offer: r.offer }));
+      return json({
+        ok: true,
+        viewers: uniqueViewers.size,
+        offers,
+        messages: chatRows.map((m) => ({
+          id: m.id,
+          userId: m.userId,
+          name: m.userName,
+          body: m.body,
+          host: m.userId === account.id,
+          createdAt: m.createdAt,
+        })),
+      });
+    }
+    if (action === "live/room" && req.method === "GET") {
+      const hostId = clean(url.searchParams.get("userId"), 120);
+      const viewerId = clean(url.searchParams.get("viewerId"), 120);
+      const after = Number(url.searchParams.get("after") ?? 0);
+      if (!hostId) return json({ error: "Missing host userId." }, 400);
+      const [[profile], [session]] = await Promise.all([
+        db.select({ id: profiles.userId, name: profiles.name }).from(profiles).where(eq(profiles.userId, hostId)).limit(1),
+        db.select().from(liveSessions).where(eq(liveSessions.userId, hostId)).limit(1),
+      ]);
+      if (!profile || !liveIsFresh(session)) {
+        return json({ live: false, session: null, signal: null, messages: [] });
+      }
+      const roomKey = `live:${hostId}`;
+      const callerKey = viewerId ? `live-viewer:${viewerId}` : "";
+      if (callerKey) {
+        const [existing] = await db
+          .select()
+          .from(calls)
+          .where(and(eq(calls.calleeId, roomKey), eq(calls.callerId, callerKey)))
+          .orderBy(desc(calls.id))
+          .limit(1);
+        if (existing) {
+          await db.update(calls).set({ createdAt: sql`now()` }).where(eq(calls.id, existing.id));
+        } else {
+          await db.insert(calls).values({
+            callerId: callerKey,
+            calleeId: roomKey,
+            kind: account.name,
+            status: "watching",
+          });
+        }
+      }
+      const [signalRows, chatRows] = await Promise.all([
+        db.select().from(calls).where(eq(calls.calleeId, roomKey)).orderBy(desc(calls.id)),
+        db
+          .select()
+          .from(messages)
+          .where(after > 0 ? and(eq(messages.room, roomKey), gt(messages.id, after)) : eq(messages.room, roomKey))
+          .orderBy(asc(messages.id))
+          .limit(100),
+      ]);
+      const now = Date.now();
+      const freshSignals = signalRows.filter((row) => now - new Date(row.createdAt).getTime() < 20_000);
+      const uniqueViewers = new Set(freshSignals.map((r) => r.callerId));
+      const mySignal = callerKey ? freshSignals.find((r) => r.callerId === callerKey) ?? null : null;
+      return json({
+        live: true,
+        session: {
+          userId: hostId,
+          name: profile.name,
+          title: session.title,
+          sessionId: session.peerId,
+          startedAt: session.startedAt,
+          viewers: uniqueViewers.size,
+          frameUrl: `/api/media/live/frame/${encodeURIComponent(hostId)}?t=${new Date(session.lastHeartbeat).getTime()}`,
+        },
+        signal: mySignal ? { id: mySignal.id, status: mySignal.status, answer: mySignal.answer } : null,
+        messages: chatRows.map((m) => ({
+          id: m.id,
+          userId: m.userId,
+          name: m.userName,
+          body: m.body,
+          host: m.userId === hostId,
+          createdAt: m.createdAt,
+        })),
+      });
+    }
+    if (action === "live/signal" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const hostId = clean(body.userId, 120);
+      const viewerId = clean(body.viewerId, 120);
+      const offer = typeof body.offer === "string" ? body.offer.slice(0, 20_000) : "";
+      if (!hostId || !viewerId || !offer) return json({ error: "Invalid live signal." }, 400);
+      const [session] = await db.select().from(liveSessions).where(eq(liveSessions.userId, hostId)).limit(1);
+      if (!liveIsFresh(session)) return json({ error: "This broadcast is not currently live." }, 404);
+      const roomKey = `live:${hostId}`;
+      const callerKey = `live-viewer:${viewerId}`;
+      await db.delete(calls).where(and(eq(calls.calleeId, roomKey), eq(calls.callerId, callerKey)));
+      const [row] = await db
+        .insert(calls)
+        .values({
+          callerId: callerKey,
+          calleeId: roomKey,
+          kind: account.name,
+          status: "ringing",
+          offer,
+          answer: null,
+        })
+        .returning();
+      return json({ ok: true, signalId: row.id });
+    }
+    if (action === "live/chat" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const hostId = clean(body.userId, 120);
+      const text = clean(body.body, 300);
+      if (!hostId || !text) return json({ error: "Enter a message." }, 400);
+      const [session] = await db.select().from(liveSessions).where(eq(liveSessions.userId, hostId)).limit(1);
+      if (!liveIsFresh(session)) return json({ error: "Stream is offline." }, 404);
+      const [msg] = await db
+        .insert(messages)
+        .values({
+          room: `live:${hostId}`,
+          userId: account.id,
+          userName: account.name,
+          body: text,
+        })
+        .returning();
+      return json(
+        {
+          message: {
+            id: msg.id,
+            userId: msg.userId,
+            name: msg.userName,
+            body: msg.body,
+            host: msg.userId === hostId,
+            createdAt: msg.createdAt,
+          },
+        },
+        201,
+      );
+    }
+    if (action === "live/leave" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const hostId = clean(body.userId, 120);
+      const viewerId = clean(body.viewerId, 120);
+      if (hostId && viewerId) {
+        await db.delete(calls).where(and(eq(calls.calleeId, `live:${hostId}`), eq(calls.callerId, `live-viewer:${viewerId}`)));
+      }
       return json({ ok: true });
     }
     if (action === "live/stop" && req.method === "POST") {
-      await db.delete(liveSessions).where(eq(liveSessions.userId, account.id));
+      const roomKey = `live:${account.id}`;
+      await Promise.all([
+        db.delete(liveSessions).where(eq(liveSessions.userId, account.id)),
+        db.delete(calls).where(eq(calls.calleeId, roomKey)),
+        db.delete(messages).where(eq(messages.room, roomKey)),
+        files.delete(`live-frame/${account.id}`).catch(() => {}),
+      ]);
       return json({ ok: true });
     }
     if (req.method === "POST" && action === "upload") {

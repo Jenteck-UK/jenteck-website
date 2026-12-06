@@ -40,7 +40,9 @@ h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk";margin:10px 0 8px}
 .empty h2{color:var(--ink);font:600 20px "Space Grotesk";margin:0 0 6px}
 .room{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .stage{background:#000;border:1px solid var(--line);border-radius:20px;overflow:hidden;position:relative;aspect-ratio:16/9;display:grid;place-items:center}
-.stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.stage video,.stage img.live-frame{width:100%;height:100%;object-fit:contain;background:#000}
+.stage img.live-frame{position:absolute;inset:0}
+.stage img.live-frame[hidden]{display:none}
 .stage .overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 30%,#1c1731,#0d0d0f);color:var(--muted)}
 .stage .overlay h2{color:var(--ink);font:600 22px "Space Grotesk";margin:0 0 6px}
 .stage .overlay[hidden]{display:none}
@@ -70,16 +72,39 @@ h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk";margin:10px 0 8px}
 </header>
 <main id="app"><div class="empty">Loading…</div></main>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 import { initAuth, openAuthModal, onAuthChange, getUser } from '/assets/jenteck-auth.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PEER_CONFIG = { host: '0.peerjs.com', port: 443, path: '/peerjs', secure: true, debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
-const MAX_VIEWERS = 8;   // peer-to-peer: the broadcaster uploads one copy per viewer
-const hostPeerId = id => 'jenteck-live-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ],
+};
+const MAX_VIEWERS = 8;
 const app = $('#app');
+
+function waitForIceGathering(pc, timeoutMs = 2000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      pc.removeEventListener('icegatheringstatechange', onState);
+      resolve();
+    }, timeoutMs);
+    function onState() {
+      if (pc.iceGatheringState === 'complete') {
+        clearTimeout(timer);
+        pc.removeEventListener('icegatheringstatechange', onState);
+        resolve();
+      }
+    }
+    pc.addEventListener('icegatheringstatechange', onState);
+  });
+}
 
 // ---- boot -----------------------------------------------------------------
 let me = await initAuth();
@@ -87,7 +112,7 @@ if (!me) { await openAuthModal('login', 'Sign in to use Jenteck Live.'); me = aw
 if (!me) location.replace('/?returnTo=' + encodeURIComponent(location.pathname));
 onAuthChange(() => location.reload());
 const myName = me.name || me.email?.split('@')[0] || 'Jenteck user';
-const liveApi = (path, options = {}) => fetch('/api/media/live/' + path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } }).then(async r => { const data = await r.json().catch(() => ({})); if (!r.ok) throw Error(data.error || 'Live service is unavailable.'); return data; });
+const liveApi = (path, options = {}) => fetch('/api/media/live/' + path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } }).then(async r => { const data = await r.json().catch(() => ({})); if (!r.ok) throw Error(data.error || 'Live service is unavailable.'); return data; });
 
 // /Live/ -> landing,  /Live/<jenteck-media-user-id>/ -> that creator's live room (same id as /media/?profile=<id>)
 const parts = location.pathname.split('/').filter(Boolean);
@@ -98,7 +123,7 @@ function renderLanding() {
   app.innerHTML = `<div class="landing-head"><div><div class="eyebrow">Jenteck / Live</div><h1>Live right now</h1>
   <p class="sub">Watch current broadcasts or start one from your camera or screen.</p></div><a class="btn" style="text-decoration:none;display:inline-block" href="/Live/${encodeURIComponent(me.id)}/">Go live</a></div>
   <div id="streams" class="grid"><div class="empty">Checking for live broadcasts…</div></div><p class="refresh-note" id="refreshNote">Updates automatically.</p>
-  <div class="section-gap"><div class="eyebrow">Broadcast from your browser</div><p class="sub">Your stream goes directly from your device to viewers. Keep the live room open while broadcasting.</p>
+  <div class="section-gap"><div class="eyebrow">Broadcast from your browser</div><p class="sub">Your stream is powered by the Jenteck Live server and WebRTC. Keep the live room open while broadcasting.</p>
   <p class="sub">Stream your camera or screen straight from your browser. Viewers watch at <code>jenteck.co.uk/Live/&lt;your Jenteck Media id&gt;/</code>.</p>
   <p><a class="btn ghost" style="text-decoration:none;display:inline-block" href="/media/">Back to Media</a></p></div>`;
   const loadStreams = async () => {
@@ -117,10 +142,11 @@ function renderLanding() {
 
 // ---- room -----------------------------------------------------------------
 function renderRoom(id) {
-  const isSelf = id === me.id;
+  const isSelf = id === me.id && !new URLSearchParams(location.search).has('watch');
   const mediaProfile = '/media/?profile=' + encodeURIComponent(id);
   app.innerHTML = `<div class="room"><section>
-    <div class="stage"><video id="video" autoplay playsinline controls muted></video>
+    <div class="stage"><video id="video" autoplay playsinline controls ${isSelf ? 'muted' : ''}></video>
+      <img id="liveFrame" class="live-frame" alt="Live stream" hidden>
       <div class="overlay" id="overlay"><div><h2 id="ovTitle">Connecting…</h2><div id="ovText"></div></div></div></div>
     <div class="meta"><div class="avatar" id="avatar">J</div>
       <div class="who"><h2 id="title">${isSelf ? 'Your stream' : 'Jenteck Live'}</h2><small><a href="${mediaProfile}">View Jenteck Media profile</a></small></div>
@@ -130,7 +156,7 @@ function renderRoom(id) {
       <input type="text" id="titleInput" maxlength="100" placeholder="What are you streaming?">
       <div class="seg"><button id="srcCam" class="on" type="button">Camera</button><button id="srcScreen" type="button">Screen</button></div>
       <button class="btn" id="goLive">Go live</button></div>
-      <p class="note">Streams go straight from your device to each viewer (up to ${MAX_VIEWERS} at once). Keep this tab open while you're live.</p>` : ''}
+      <p class="note">Connected via Jenteck Live server (supports up to ${MAX_VIEWERS} concurrent WebRTC viewers plus live relay). Keep this tab open while you're live.</p>` : ''}
     </section>
     <aside class="chat"><h3>Live chat</h3><div class="msgs" id="msgs"></div>
       <form id="chatForm"><input id="chatInput" maxlength="300" placeholder="Say something…" autocomplete="off"><button class="btn" type="submit">Send</button></form></aside></div>`;
@@ -142,45 +168,115 @@ const overlay = (title, text = '') => { $('#overlay').hidden = false; $('#overla
 const hideOverlay = () => { $('#overlay').hidden = true; };
 const setCount = n => { const c = $('#count'); c.hidden = n == null; if (n != null) c.textContent = `${n} watching`; };
 
+const renderedMsgIds = new Set();
 function addMsg(m) {
+  if (m.id && renderedMsgIds.has(m.id)) return;
+  if (m.id) renderedMsgIds.add(m.id);
   const box = $('#msgs'); const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   const el = document.createElement('div'); el.className = 'msg' + (m.host ? ' host' : '');
-  const b = document.createElement('b'); b.textContent = m.name; el.append(b, document.createTextNode(m.body));
+  const b = document.createElement('b'); b.textContent = m.name || 'Viewer'; el.append(b, document.createTextNode(m.body));
   box.append(el); if (near) box.scrollTop = box.scrollHeight;
 }
 const cleanText = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, '').trim().slice(0, n);
 
 // ---- host (broadcaster) ---------------------------------------------------
 function setupHost(myId) {
-  let source = 'camera', stream = null, peer = null, live = false, title = '', registered = false, heartbeat = null, peerReadyTimer = null;
-  const viewers = new Map(); // peerId -> { conn, call }
-  const history = [];
+  let source = 'camera', stream = null, live = false, title = '', registered = false, pollTimer = null, polling = false, repoll = false, lastMsgId = 0;
+  const peers = new Map(); // signalId -> RTCPeerConnection
+  const handledOffers = new Set();
+  const pendingAnswers = [];
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+
   overlay('You are offline', 'Pick Camera or Screen, add a title, then go live.');
   $('#avatar').textContent = myName.slice(0, 1).toUpperCase();
   $('#srcCam').onclick = () => { source = 'camera'; $('#srcCam').classList.add('on'); $('#srcScreen').classList.remove('on'); };
   $('#srcScreen').onclick = () => { source = 'screen'; $('#srcScreen').classList.add('on'); $('#srcCam').classList.remove('on'); };
 
-  const broadcast = msg => viewers.forEach(v => { try { v.conn.send(msg); } catch {} });
-  const pushCount = () => { setCount(viewers.size); broadcast({ t: 'count', n: viewers.size }); };
-  const chat = m => { history.push(m); if (history.length > 50) history.shift(); addMsg(m); broadcast({ t: 'chat', m }); };
-  const drop = pid => { const v = viewers.get(pid); if (!v) return; try { v.call?.close(); } catch {} viewers.delete(pid); pushCount(); };
+  $('#chatForm').onsubmit = async e => {
+    e.preventDefault();
+    const i = $('#chatInput');
+    const body = cleanText(i.value, 300);
+    if (!body || !live) return;
+    i.value = '';
+    try {
+      const { message } = await liveApi('chat', { method: 'POST', body: JSON.stringify({ userId: myId, body }) });
+      if (message) {
+        if (message.id > lastMsgId) lastMsgId = message.id;
+        addMsg(message);
+      }
+    } catch {}
+  };
 
-  $('#chatForm').onsubmit = e => { e.preventDefault(); const i = $('#chatInput'); const body = cleanText(i.value, 300); if (!body || !live) return; i.value = ''; chat({ name: myName, body, host: true }); };
+  function captureFrame() {
+    const v = $('#video');
+    if (!v || !ctx || v.readyState < 2 || !v.videoWidth) return null;
+    try {
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.55);
+    } catch {
+      return null;
+    }
+  }
 
-  function onViewer(conn) {
-    conn.on('open', () => {
-      if (viewers.size >= MAX_VIEWERS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
-      const call = peer.call(conn.peer, stream, { metadata: { title } });
-      call.on('error', () => drop(conn.peer));
-      viewers.set(conn.peer, { conn, call });
-      conn.send({ t: 'hello', title, name: myName, history });
-      pushCount();
-    });
-    conn.on('data', d => {
-      if (d?.t === 'chat') { const body = cleanText(d.body, 300); if (body) chat({ name: cleanText(conn.metadata?.name, 40) || 'Viewer', body, host: false }); }
-    });
-    conn.on('close', () => drop(conn.peer));
-    conn.on('error', () => drop(conn.peer));
+  async function answerViewerOffer(offerItem) {
+    if (!live || !stream || handledOffers.has(offerItem.id)) return;
+    if (peers.size >= MAX_VIEWERS) return;
+    handledOffers.add(offerItem.id);
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    peers.set(offerItem.id, pc);
+    const removePeer = () => {
+      if (!peers.has(offerItem.id)) return;
+      peers.delete(offerItem.id);
+      try { pc.close(); } catch {}
+    };
+    pc.onconnectionstatechange = () => {
+      if (['disconnected', 'failed', 'closed'].includes(pc.connectionState)) removePeer();
+    };
+    try {
+      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+      await pc.setRemoteDescription(JSON.parse(offerItem.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await waitForIceGathering(pc, 2000);
+      pendingAnswers.push({ id: offerItem.id, answer: JSON.stringify(pc.localDescription) });
+      pollHost();
+    } catch {
+      removePeer();
+    }
+  }
+
+  async function pollHost() {
+    if (!live) return;
+    if (polling) { repoll = true; return; }
+    polling = true;
+    try {
+      const answers = pendingAnswers.splice(0, pendingAnswers.length);
+      const frame = captureFrame();
+      const data = await liveApi('heartbeat', {
+        method: 'POST',
+        body: JSON.stringify({ after: lastMsgId, answers, frame }),
+      });
+      if (!live) return;
+      setCount(typeof data.viewers === 'number' ? data.viewers : peers.size);
+      (data.messages || []).forEach(m => {
+        if (m.id > lastMsgId) lastMsgId = m.id;
+        addMsg(m);
+      });
+      (data.offers || []).forEach(offerItem => {
+        answerViewerOffer(offerItem);
+      });
+    } catch (e) {
+      console.warn('Live heartbeat warning', e);
+    } finally {
+      polling = false;
+      if (repoll && live) {
+        repoll = false;
+        pollHost();
+      }
+    }
   }
 
   async function start() {
@@ -189,97 +285,240 @@ function setupHost(myId) {
       stream = source === 'screen'
         ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
         : await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
-    } catch { btn.disabled = false; alert('Could not access your camera, mic or screen. Check browser permissions and try again.'); return; }
+    } catch {
+      btn.disabled = false;
+      alert('Could not access your camera, mic or screen. Check browser permissions and try again.');
+      return;
+    }
     title = cleanText($('#titleInput').value, 100) || `${myName} is live`;
-    $('#video').srcObject = stream; hideOverlay();
-    overlay('Going live…'); $('#overlay').hidden = true;
-    peer = new Peer(hostPeerId(myId), PEER_CONFIG);
-    peer.on('open', async () => {
-      clearTimeout(peerReadyTimer); peerReadyTimer = null;
-      try { await liveApi('start', { method: 'POST', body: JSON.stringify({ title, peerId: peer.id }) }); }
-      catch (error) { cleanup(); btn.disabled = false; overlay('Could not start Live', error.message); return; }
-      registered = true; live = true; $('#title').textContent = title; $('#liveBadge').hidden = false; pushCount();
-      heartbeat = setInterval(() => liveApi('heartbeat', { method: 'POST', body: '{}' }).catch(() => {}), 15000);
-      btn.textContent = 'End stream'; btn.classList.add('stop'); btn.disabled = false; btn.onclick = stop;
-      stream.getVideoTracks()[0]?.addEventListener('ended', stop); // browser "stop sharing" button
-    });
-    peerReadyTimer = setTimeout(() => {
-      if (live || !peer) return;
-      cleanup(); btn.disabled = false; overlay('Could not connect to Live', 'The live connection took too long to start. Check your connection and try again.');
-    }, 12000);
-    peer.on('connection', onViewer);
-    peer.on('disconnected', () => { if (live) peer.reconnect(); });
-    peer.on('error', e => {
-      if (e.type === 'unavailable-id') { cleanup(); overlay('Already live', "You're already streaming from another tab or device. End that one first."); btn.disabled = false; }
-      else if (e.type !== 'peer-unavailable') {
-        console.warn('Live error', e);
-        if (!live) { clearTimeout(peerReadyTimer); peerReadyTimer = null; cleanup(); btn.disabled = false; overlay('Could not connect to Live', 'The live service could not establish a connection. Try again.'); }
-      }
-    });
+    $('#video').muted = true;
+    $('#video').srcObject = stream;
+    overlay('Starting broadcast…', 'Connecting to Jenteck Live server…');
+    try {
+      const sessionId = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+      await liveApi('start', { method: 'POST', body: JSON.stringify({ title, sessionId }) });
+    } catch (error) {
+      cleanup();
+      btn.disabled = false;
+      overlay('Could not start Live', error.message || 'Check your connection and try again.');
+      return;
+    }
+    registered = true;
+    live = true;
+    lastMsgId = 0;
+    renderedMsgIds.clear();
+    $('#msgs').innerHTML = '';
+    hideOverlay();
+    $('#title').textContent = title;
+    $('#liveBadge').hidden = false;
+    setCount(0);
+    btn.textContent = 'End stream';
+    btn.classList.add('stop');
+    btn.disabled = false;
+    btn.onclick = stop;
+    stream.getVideoTracks()[0]?.addEventListener('ended', stop);
+    pollHost();
+    pollTimer = setInterval(pollHost, 2000);
   }
 
   function cleanup() {
-    if (registered) { registered = false; clearInterval(heartbeat); heartbeat = null; liveApi('stop', { method: 'POST', body: '{}', keepalive: true }).catch(() => {}); }
-    clearTimeout(peerReadyTimer); peerReadyTimer = null;
-    live = false; setCount(null); $('#liveBadge').hidden = true;
-    broadcast({ t: 'end' });
-    viewers.forEach(v => { try { v.call?.close(); v.conn.close(); } catch {} }); viewers.clear();
-    peer?.destroy(); peer = null;
-    stream?.getTracks().forEach(t => t.stop()); stream = null; $('#video').srcObject = null;
+    if (registered) {
+      registered = false;
+      clearInterval(pollTimer);
+      pollTimer = null;
+      liveApi('stop', { method: 'POST', body: '{}', keepalive: true }).catch(() => {});
+    }
+    live = false;
+    setCount(null);
+    $('#liveBadge').hidden = true;
+    peers.forEach(pc => { try { pc.close(); } catch {} });
+    peers.clear();
+    handledOffers.clear();
+    pendingAnswers.length = 0;
+    stream?.getTracks().forEach(t => t.stop());
+    stream = null;
+    $('#video').srcObject = null;
   }
+
   function stop() {
-    if (!live) return; cleanup();
+    if (!live) return;
+    cleanup();
     overlay('Stream ended', 'Thanks for going live.');
-    const b = $('#goLive'); b.textContent = 'Go live'; b.classList.remove('stop'); b.onclick = start;
+    const b = $('#goLive');
+    b.textContent = 'Go live';
+    b.classList.remove('stop');
+    b.onclick = start;
   }
+
   $('#goLive').onclick = start;
   addEventListener('pagehide', () => { if (live || registered) cleanup(); });
 }
 
 // ---- viewer ---------------------------------------------------------------
 function setupViewer(streamerId) {
-  const video = $('#video'); const target = hostPeerId(streamerId);
-  let peer = null, conn = null, timer = null, connected = false, gotStream = false;
-  $('#chatForm').onsubmit = e => {
-    e.preventDefault(); const i = $('#chatInput'); const body = cleanText(i.value, 300);
-    if (!body || !conn?.open) return; i.value = ''; conn.send({ t: 'chat', body });
+  const video = $('#video');
+  const liveFrame = $('#liveFrame');
+  const viewerId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+  let pc = null, currentSessionId = null, pollTimer = null, polling = false, lastMsgId = 0, gotWebRtcStream = false, negotiating = false;
+
+  liveFrame.onload = () => {
+    if (!gotWebRtcStream && currentSessionId) {
+      liveFrame.hidden = false;
+      hideOverlay();
+    }
   };
 
-  const offline = (title = 'Not live right now', text = 'This page will start playing as soon as they go live.') => {
-    connected = false; gotStream = false; $('#liveBadge').hidden = true; setCount(null); video.srcObject = null;
-    overlay(title, text); clearTimeout(timer); timer = setTimeout(attempt, 5000);
+  $('#chatForm').onsubmit = async e => {
+    e.preventDefault();
+    const i = $('#chatInput');
+    const body = cleanText(i.value, 300);
+    if (!body || !currentSessionId) return;
+    i.value = '';
+    try {
+      const { message } = await liveApi('chat', { method: 'POST', body: JSON.stringify({ userId: streamerId, body }) });
+      if (message) {
+        if (message.id > lastMsgId) lastMsgId = message.id;
+        addMsg(message);
+      }
+    } catch {}
   };
 
-  function attempt() {
-    if (!peer || peer.destroyed || connected) return;
-    let settled = false;
-    const c = peer.connect(target, { reliable: true, metadata: { name: myName } });
-    const giveUp = setTimeout(() => { if (!settled) { settled = true; try { c.close(); } catch {} offline(); } }, 7000);
-    c.on('open', () => { settled = true; clearTimeout(giveUp); conn = c; connected = true; clearTimeout(timer); overlay('Connecting…', 'Joining the stream.'); });
-    c.on('data', d => {
-      if (d?.t === 'hello') { $('#title').textContent = d.title; $('#avatar').textContent = (d.name || 'J').slice(0, 1).toUpperCase(); $('#msgs').innerHTML = ''; (d.history || []).forEach(addMsg); $('#liveBadge').hidden = false; }
-      else if (d?.t === 'chat') addMsg(d.m);
-      else if (d?.t === 'count') setCount(d.n);
-      else if (d?.t === 'full') offline('This stream is full', `Up to ${MAX_VIEWERS} people can watch at once. Trying again soon…`);
-      else if (d?.t === 'end') { try { c.close(); } catch {} offline('Stream ended', 'Waiting for them to come back…'); }
-    });
-    c.on('close', () => { if (conn === c) { conn = null; offline('Stream ended', 'Waiting for them to come back…'); } });
-    c.on('error', () => { if (!settled) { settled = true; clearTimeout(giveUp); offline(); } });
+  function closePeer() {
+    gotWebRtcStream = false;
+    negotiating = false;
+    try { pc?.close(); } catch {}
+    pc = null;
+    video.srcObject = null;
   }
 
-  overlay('Connecting…');
-  peer = new Peer(undefined, PEER_CONFIG);
-  peer.on('open', attempt);
-  peer.on('call', call => {
-    call.answer(); // receive-only
-    call.on('stream', s => {
-      gotStream = true; video.srcObject = s; hideOverlay();
-      video.play().catch(() => { overlay('Tap to watch', 'Your browser blocked autoplay.'); $('#overlay').onclick = () => { video.muted = false; video.play(); hideOverlay(); }; });
-    });
+  function showOffline(title = 'Not live right now', text = 'This page will start playing as soon as they go live.') {
+    closePeer();
+    currentSessionId = null;
+    $('#liveBadge').hidden = true;
+    liveFrame.hidden = true;
+    setCount(null);
+    overlay(title, text);
+  }
+
+  async function startWebRtc(sessionId) {
+    if (negotiating || gotWebRtcStream || currentSessionId !== sessionId) return;
+    negotiating = true;
+    try { pc?.close(); } catch {}
+    const conn = new RTCPeerConnection(RTC_CONFIG);
+    pc = conn;
+    const retryTimer = setTimeout(() => {
+      if (conn === pc && !gotWebRtcStream) negotiating = false;
+    }, 12000);
+    conn.addTransceiver('video', { direction: 'recvonly' });
+    conn.addTransceiver('audio', { direction: 'recvonly' });
+    conn.ontrack = event => {
+      if (conn !== pc) return;
+      clearTimeout(retryTimer);
+      const mediaStream = event.streams?.[0] || new MediaStream([event.track]);
+      gotWebRtcStream = true;
+      liveFrame.hidden = true;
+      video.srcObject = mediaStream;
+      hideOverlay();
+      video.play().catch(() => {
+        overlay('Tap to watch with sound', 'Your browser paused autoplay.');
+        $('#overlay').onclick = () => {
+          video.muted = false;
+          video.play().catch(() => {});
+          hideOverlay();
+        };
+      });
+    };
+    conn.onconnectionstatechange = () => {
+      if (conn !== pc) return;
+      if (['failed', 'closed'].includes(conn.connectionState)) {
+        clearTimeout(retryTimer);
+        gotWebRtcStream = false;
+        negotiating = false;
+      }
+    };
+    try {
+      const offer = await conn.createOffer();
+      await conn.setLocalDescription(offer);
+      await waitForIceGathering(conn, 2000);
+      if (conn !== pc || currentSessionId !== sessionId) {
+        clearTimeout(retryTimer);
+        return;
+      }
+      await liveApi('signal', {
+        method: 'POST',
+        body: JSON.stringify({
+          userId: streamerId,
+          viewerId,
+          offer: JSON.stringify(conn.localDescription),
+        }),
+      });
+    } catch {
+      clearTimeout(retryTimer);
+      negotiating = false;
+    }
+  }
+
+  async function pollRoom() {
+    if (polling) return;
+    polling = true;
+    try {
+      const q = new URLSearchParams({
+        userId: streamerId,
+        viewerId,
+        after: String(lastMsgId),
+      });
+      const data = await liveApi('room?' + q.toString());
+      if (!data.live || !data.session) {
+        showOffline(currentSessionId ? 'Stream ended' : 'Not live right now', currentSessionId ? 'Waiting for them to come back…' : 'This page will start playing as soon as they go live.');
+        return;
+      }
+      const { session, signal, messages } = data;
+      $('#title').textContent = session.title;
+      $('#avatar').textContent = (session.name || 'J').slice(0, 1).toUpperCase();
+      $('#liveBadge').hidden = false;
+      setCount(session.viewers);
+
+      if (currentSessionId !== session.sessionId) {
+        closePeer();
+        currentSessionId = session.sessionId;
+        lastMsgId = 0;
+        renderedMsgIds.clear();
+        $('#msgs').innerHTML = '';
+        overlay('Connecting…', 'Joining the live stream.');
+        startWebRtc(session.sessionId);
+      } else if (!gotWebRtcStream && !negotiating) {
+        startWebRtc(session.sessionId);
+      }
+
+      if (!gotWebRtcStream && session.frameUrl) {
+        liveFrame.src = session.frameUrl;
+      }
+
+      if (signal?.answer && pc && !pc.currentRemoteDescription) {
+        try {
+          await pc.setRemoteDescription(JSON.parse(signal.answer));
+        } catch {}
+      }
+
+      (messages || []).forEach(m => {
+        if (m.id > lastMsgId) lastMsgId = m.id;
+        addMsg(m);
+      });
+    } catch (e) {
+      console.warn('Live room poll warning', e);
+    } finally {
+      polling = false;
+    }
+  }
+
+  overlay('Connecting…', 'Checking live status…');
+  pollRoom();
+  pollTimer = setInterval(pollRoom, 2000);
+  addEventListener('pagehide', () => {
+    clearInterval(pollTimer);
+    closePeer();
+    liveApi('leave', { method: 'POST', body: JSON.stringify({ userId: streamerId, viewerId }), keepalive: true }).catch(() => {});
   });
-  peer.on('disconnected', () => peer.reconnect());
-  peer.on('error', e => { if (e.type === 'peer-unavailable') offline(); else console.warn('Live error', e); });
-  addEventListener('pagehide', () => { try { conn?.close(); peer?.destroy(); } catch {} });
 }
 
 roomId ? renderRoom(roomId) : renderLanding();

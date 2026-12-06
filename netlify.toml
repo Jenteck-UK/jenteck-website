@@ -7,7 +7,7 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self)"
+    Permissions-Policy = "camera=(self), microphone=(self), display-capture=(self), geolocation=(self)"
     Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
     X-Permitted-Cross-Domain-Policies = "none"
 
