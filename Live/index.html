@@ -1,1 +1,256 @@
-hdhdhdbsndunsksvdnjavdndgbfjsgsbfgbsndbdvsjbe
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jenteck Live</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--jenteck-cyan:#00D4FF;--jenteck-purple:#8B5CF6;--live:#ff3b6b;--bg:#0d0d0f;--panel:#121218;--panel2:#1a1a23;--line:#292934;--ink:#e9e7ef;--muted:#9794a6;--grad:linear-gradient(135deg,var(--jenteck-cyan),var(--jenteck-purple))}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% 0,#1c1731 0,transparent 28rem),var(--bg);color:var(--ink);font-family:"DM Sans",system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}
+a{color:inherit}
+.topbar{height:64px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;padding:0 clamp(16px,4vw,48px);background:#0d0d0fd9;border-bottom:1px solid var(--line);backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font:700 17px "Space Grotesk"}
+.mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--grad);color:#101014;font-weight:700;box-shadow:0 8px 28px #00d4ff2e}
+.topnav{display:flex;gap:4px;margin-left:auto}
+.topnav a{color:var(--muted);text-decoration:none;padding:9px 13px;border-radius:10px;font-size:14px}
+.topnav a:hover,.topnav a.active{color:var(--ink);background:var(--panel2)}
+main{max-width:1280px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 64px}
+.eyebrow{font:600 12px "Space Grotesk";letter-spacing:.14em;text-transform:uppercase;color:var(--jenteck-cyan)}
+h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk";margin:10px 0 8px}
+.sub{color:var(--muted);margin:0 0 24px}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:600;color:#101014;background:var(--grad);box-shadow:0 10px 30px #00d4ff22}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.stop{background:var(--live);color:#fff;box-shadow:none}
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--live);color:#fff;font:700 11px "Space Grotesk";letter-spacing:.08em;padding:4px 9px;border-radius:999px}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;transition:.15s}
+.card:hover{border-color:var(--jenteck-cyan);transform:translateY(-2px);box-shadow:0 14px 40px #8b5cf61f}
+.card .thumb{aspect-ratio:16/9;border-radius:12px;background:linear-gradient(135deg,#00d4ff22,#8b5cf633);display:grid;place-items:center;margin-bottom:12px;position:relative}
+.card .thumb .avatar{width:54px;height:54px;font-size:22px}
+.card .thumb .badge{position:absolute;top:10px;left:10px}
+.card h3{margin:0 0 4px;font-size:16px}.card p{margin:0;color:var(--muted);font-size:13px}
+.avatar{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--grad);color:#101014;font:700 18px "Space Grotesk";flex:0 0 auto}
+.empty{border:1px dashed var(--line);border-radius:18px;padding:48px 20px;text-align:center;color:var(--muted)}
+.empty h2{color:var(--ink);font:600 20px "Space Grotesk";margin:0 0 6px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.stage{background:#000;border:1px solid var(--line);border-radius:20px;overflow:hidden;position:relative;aspect-ratio:16/9;display:grid;place-items:center}
+.stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.stage .overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 30%,#1c1731,#0d0d0f);color:var(--muted)}
+.stage .overlay h2{color:var(--ink);font:600 22px "Space Grotesk";margin:0 0 6px}
+.stage .overlay[hidden]{display:none}
+.meta{display:flex;align-items:center;gap:14px;margin:16px 0;flex-wrap:wrap}
+.meta .who{min-width:0;flex:1}.meta h2{margin:0;font:600 20px "Space Grotesk";overflow-wrap:anywhere}
+.meta small{color:var(--muted)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.controls input[type=text]{flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:var(--bg);border:0;color:var(--muted);padding:10px 14px}
+.seg button.on{background:var(--panel2);color:var(--jenteck-cyan)}
+.note{color:var(--muted);font-size:12.5px;margin:8px 2px}
+.chat{background:var(--panel);border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;height:min(640px,70vh)}
+.chat h3{margin:0;padding:14px 16px;border-bottom:1px solid var(--line);font:600 14px "Space Grotesk"}
+.msgs{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:9px}
+.msg{font-size:14px;line-height:1.4;overflow-wrap:anywhere}.msg b{color:var(--jenteck-cyan);font-weight:600;margin-right:6px}
+.msg.host b{color:var(--jenteck-purple)}
+.chat form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.chat input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink)}
+.err{background:#2a1218;border:1px solid #5b1d2c;color:#ffb3c4;border-radius:14px;padding:14px 16px}
+@media(max-width:900px){.room{grid-template-columns:1fr}.chat{height:420px}.topnav{display:none}}
+</style></head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="mark">J</span>JENTECK <span style="color:var(--jenteck-cyan)">LIVE</span></a>
+  <nav class="topnav"><a href="/Live/" id="navLive">Live now</a><a href="/media/">Media</a><a href="/messenger/">Messenger</a></nav>
+</header>
+<main id="app"><div class="empty">Loading…</div></main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+import { initAuth, openAuthModal, onAuthChange, getUser } from '/assets/jenteck-auth.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PEER_CONFIG = { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+const MAX_VIEWERS = 8;   // peer-to-peer: the broadcaster uploads one copy per viewer
+const hostPeerId = id => 'jenteck-live-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+const app = $('#app');
+
+// ---- boot -----------------------------------------------------------------
+let me = await initAuth();
+if (!me) { await openAuthModal('login', 'Sign in to use Jenteck Live.'); me = await getUser(); }
+if (!me) location.replace('/?returnTo=' + encodeURIComponent(location.pathname));
+onAuthChange(() => location.reload());
+const myName = me.name || me.email?.split('@')[0] || 'Jenteck user';
+
+// /Live/ -> landing,  /Live/<jenteck-media-user-id>/ -> that creator's live room (same id as /media/?profile=<id>)
+const parts = location.pathname.split('/').filter(Boolean);
+const roomId = parts[0]?.toLowerCase() === 'live' && parts[1] ? decodeURIComponent(parts[1]) : null;
+roomId ? renderRoom(roomId) : renderLanding();
+
+function renderLanding() {
+  $('#navLive').classList.add('active');
+  app.innerHTML = `<div class="eyebrow">Jenteck / Live</div><h1>Go live on <span style="color:var(--jenteck-cyan)">Jenteck.</span></h1>
+  <p class="sub">Stream your camera or screen straight from your browser. Viewers watch at <code>jenteck.co.uk/Live/&lt;your Jenteck Media id&gt;/</code>.</p>
+  <p><a class="btn" style="text-decoration:none;display:inline-block" href="/Live/${encodeURIComponent(me.id)}/">Go live</a>
+  <a class="btn ghost" style="text-decoration:none;display:inline-block;margin-left:8px" href="/media/">Back to Media</a></p>`;
+}
+
+// ---- room -----------------------------------------------------------------
+function renderRoom(id) {
+  const isSelf = id === me.id;
+  const mediaProfile = '/media/?profile=' + encodeURIComponent(id);
+  app.innerHTML = `<div class="room"><section>
+    <div class="stage"><video id="video" autoplay playsinline ${isSelf ? 'muted' : ''}></video>
+      <div class="overlay" id="overlay"><div><h2 id="ovTitle">Connecting…</h2><div id="ovText"></div></div></div></div>
+    <div class="meta"><div class="avatar" id="avatar">J</div>
+      <div class="who"><h2 id="title">${isSelf ? 'Your stream' : 'Jenteck Live'}</h2><small><a href="${mediaProfile}">View Jenteck Media profile</a></small></div>
+      <span id="liveBadge" class="badge" hidden>LIVE</span><span id="count" class="note" hidden></span>
+      <button class="btn ghost" id="share">Share link</button></div>
+    ${isSelf ? `<div class="controls">
+      <input type="text" id="titleInput" maxlength="100" placeholder="What are you streaming?">
+      <div class="seg"><button id="srcCam" class="on" type="button">Camera</button><button id="srcScreen" type="button">Screen</button></div>
+      <button class="btn" id="goLive">Go live</button></div>
+      <p class="note">Streams go straight from your device to each viewer (up to ${MAX_VIEWERS} at once). Keep this tab open while you're live.</p>` : ''}
+    </section>
+    <aside class="chat"><h3>Live chat</h3><div class="msgs" id="msgs"></div>
+      <form id="chatForm"><input id="chatInput" maxlength="300" placeholder="Say something…" autocomplete="off"><button class="btn" type="submit">Send</button></form></aside></div>`;
+  $('#share').onclick = () => { const u = location.origin + '/Live/' + encodeURIComponent(id) + '/'; (navigator.share ? navigator.share({ title: 'Jenteck Live', url: u }) : navigator.clipboard.writeText(u).then(() => alert('Link copied.'))).catch(() => {}); };
+  isSelf ? setupHost(id) : setupViewer(id);
+}
+
+const overlay = (title, text = '') => { $('#overlay').hidden = false; $('#overlay').onclick = null; $('#ovTitle').textContent = title; $('#ovText').textContent = text; };
+const hideOverlay = () => { $('#overlay').hidden = true; };
+const setCount = n => { const c = $('#count'); c.hidden = n == null; if (n != null) c.textContent = `${n} watching`; };
+
+function addMsg(m) {
+  const box = $('#msgs'); const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const el = document.createElement('div'); el.className = 'msg' + (m.host ? ' host' : '');
+  const b = document.createElement('b'); b.textContent = m.name; el.append(b, document.createTextNode(m.body));
+  box.append(el); if (near) box.scrollTop = box.scrollHeight;
+}
+const cleanText = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, '').trim().slice(0, n);
+
+// ---- host (broadcaster) ---------------------------------------------------
+function setupHost(myId) {
+  let source = 'camera', stream = null, peer = null, live = false, title = '';
+  const viewers = new Map(); // peerId -> { conn, call }
+  const history = [];
+  overlay('You are offline', 'Pick Camera or Screen, add a title, then go live.');
+  $('#avatar').textContent = myName.slice(0, 1).toUpperCase();
+  $('#srcCam').onclick = () => { source = 'camera'; $('#srcCam').classList.add('on'); $('#srcScreen').classList.remove('on'); };
+  $('#srcScreen').onclick = () => { source = 'screen'; $('#srcScreen').classList.add('on'); $('#srcCam').classList.remove('on'); };
+
+  const broadcast = msg => viewers.forEach(v => { try { v.conn.send(msg); } catch {} });
+  const pushCount = () => { setCount(viewers.size); broadcast({ t: 'count', n: viewers.size }); };
+  const chat = m => { history.push(m); if (history.length > 50) history.shift(); addMsg(m); broadcast({ t: 'chat', m }); };
+  const drop = pid => { const v = viewers.get(pid); if (!v) return; try { v.call?.close(); } catch {} viewers.delete(pid); pushCount(); };
+
+  $('#chatForm').onsubmit = e => { e.preventDefault(); const i = $('#chatInput'); const body = cleanText(i.value, 300); if (!body || !live) return; i.value = ''; chat({ name: myName, body, host: true }); };
+
+  function onViewer(conn) {
+    conn.on('open', () => {
+      if (viewers.size >= MAX_VIEWERS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
+      const call = peer.call(conn.peer, stream);
+      viewers.set(conn.peer, { conn, call });
+      conn.send({ t: 'hello', title, name: myName, history });
+      pushCount();
+    });
+    conn.on('data', d => {
+      if (d?.t === 'chat') { const body = cleanText(d.body, 300); if (body) chat({ name: cleanText(conn.metadata?.name, 40) || 'Viewer', body, host: false }); }
+    });
+    conn.on('close', () => drop(conn.peer));
+    conn.on('error', () => drop(conn.peer));
+  }
+
+  async function start() {
+    const btn = $('#goLive'); btn.disabled = true;
+    try {
+      stream = source === 'screen'
+        ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+        : await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+    } catch { btn.disabled = false; alert('Could not access your camera, mic or screen. Check browser permissions and try again.'); return; }
+    title = cleanText($('#titleInput').value, 100) || `${myName} is live`;
+    $('#video').srcObject = stream; hideOverlay();
+    overlay('Going live…'); $('#overlay').hidden = true;
+    peer = new Peer(hostPeerId(myId), PEER_CONFIG);
+    peer.on('open', () => {
+      live = true; $('#title').textContent = title; $('#liveBadge').hidden = false; pushCount();
+      btn.textContent = 'End stream'; btn.classList.add('stop'); btn.disabled = false; btn.onclick = stop;
+      stream.getVideoTracks()[0]?.addEventListener('ended', stop); // browser "stop sharing" button
+    });
+    peer.on('connection', onViewer);
+    peer.on('disconnected', () => { if (live) peer.reconnect(); });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') { cleanup(); overlay('Already live', "You're already streaming from another tab or device. End that one first."); btn.disabled = false; }
+      else if (e.type !== 'peer-unavailable') console.warn('Live error', e);
+    });
+  }
+
+  function cleanup() {
+    live = false; setCount(null); $('#liveBadge').hidden = true;
+    broadcast({ t: 'end' });
+    viewers.forEach(v => { try { v.call?.close(); v.conn.close(); } catch {} }); viewers.clear();
+    peer?.destroy(); peer = null;
+    stream?.getTracks().forEach(t => t.stop()); stream = null; $('#video').srcObject = null;
+  }
+  function stop() {
+    if (!live) return; cleanup();
+    overlay('Stream ended', 'Thanks for going live.');
+    const b = $('#goLive'); b.textContent = 'Go live'; b.classList.remove('stop'); b.onclick = start;
+  }
+  $('#goLive').onclick = start;
+  addEventListener('pagehide', () => { if (live) cleanup(); });
+}
+
+// ---- viewer ---------------------------------------------------------------
+function setupViewer(streamerId) {
+  const video = $('#video'); const target = hostPeerId(streamerId);
+  let peer = null, conn = null, timer = null, connected = false, gotStream = false;
+  $('#chatForm').onsubmit = e => {
+    e.preventDefault(); const i = $('#chatInput'); const body = cleanText(i.value, 300);
+    if (!body || !conn?.open) return; i.value = ''; conn.send({ t: 'chat', body });
+  };
+
+  const offline = (title = 'Not live right now', text = 'This page will start playing as soon as they go live.') => {
+    connected = false; gotStream = false; $('#liveBadge').hidden = true; setCount(null); video.srcObject = null;
+    overlay(title, text); clearTimeout(timer); timer = setTimeout(attempt, 5000);
+  };
+
+  function attempt() {
+    if (!peer || peer.destroyed || connected) return;
+    let settled = false;
+    const c = peer.connect(target, { reliable: true, metadata: { name: myName } });
+    const giveUp = setTimeout(() => { if (!settled) { settled = true; try { c.close(); } catch {} offline(); } }, 7000);
+    c.on('open', () => { settled = true; clearTimeout(giveUp); conn = c; connected = true; clearTimeout(timer); overlay('Connecting…', 'Joining the stream.'); });
+    c.on('data', d => {
+      if (d?.t === 'hello') { $('#title').textContent = d.title; $('#avatar').textContent = (d.name || 'J').slice(0, 1).toUpperCase(); $('#msgs').innerHTML = ''; (d.history || []).forEach(addMsg); $('#liveBadge').hidden = false; }
+      else if (d?.t === 'chat') addMsg(d.m);
+      else if (d?.t === 'count') setCount(d.n);
+      else if (d?.t === 'full') offline('This stream is full', `Up to ${MAX_VIEWERS} people can watch at once. Trying again soon…`);
+      else if (d?.t === 'end') { try { c.close(); } catch {} offline('Stream ended', 'Waiting for them to come back…'); }
+    });
+    c.on('close', () => { if (conn === c) { conn = null; offline('Stream ended', 'Waiting for them to come back…'); } });
+    c.on('error', () => { if (!settled) { settled = true; clearTimeout(giveUp); offline(); } });
+  }
+
+  overlay('Connecting…');
+  peer = new Peer(undefined, PEER_CONFIG);
+  peer.on('open', attempt);
+  peer.on('call', call => {
+    call.answer(); // receive-only
+    call.on('stream', s => {
+      gotStream = true; video.srcObject = s; hideOverlay();
+      video.play().catch(() => { overlay('Tap to watch', 'Your browser blocked autoplay.'); $('#overlay').onclick = () => { video.muted = false; video.play(); hideOverlay(); }; });
+    });
+  });
+  peer.on('disconnected', () => peer.reconnect());
+  peer.on('error', e => { if (e.type === 'peer-unavailable') offline(); else console.warn('Live error', e); });
+  addEventListener('pagehide', () => { try { conn?.close(); peer?.destroy(); } catch {} });
+}
+</script>
+</body></html>
