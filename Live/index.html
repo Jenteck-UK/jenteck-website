@@ -28,6 +28,7 @@ h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk";margin:10px 0 8px}
 .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
 @keyframes pulse{50%{opacity:.25}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.landing-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:20px}.landing-head .sub{margin-bottom:0}.refresh-note{color:var(--muted);font-size:12px;margin:12px 2px 0}.stream-card{position:relative}.stream-card .watch{display:inline-block;margin-top:14px;color:var(--jenteck-cyan);font-size:13px;font-weight:600}.stream-card .watch::after{content:' →'}.section-gap{margin-top:42px}
 .card{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;transition:.15s}
 .card:hover{border-color:var(--jenteck-cyan);transform:translateY(-2px);box-shadow:0 14px 40px #8b5cf61f}
 .card .thumb{aspect-ratio:16/9;border-radius:12px;background:linear-gradient(135deg,#00d4ff22,#8b5cf633);display:grid;place-items:center;margin-bottom:12px;position:relative}
@@ -75,7 +76,7 @@ import { initAuth, openAuthModal, onAuthChange, getUser } from '/assets/jenteck-
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PEER_CONFIG = { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+const PEER_CONFIG = { host: '0.peerjs.com', port: 443, path: '/peerjs', secure: true, debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
 const MAX_VIEWERS = 8;   // peer-to-peer: the broadcaster uploads one copy per viewer
 const hostPeerId = id => 'jenteck-live-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
 const app = $('#app');
@@ -95,10 +96,24 @@ roomId ? renderRoom(roomId) : renderLanding();
 
 function renderLanding() {
   $('#navLive').classList.add('active');
-  app.innerHTML = `<div class="eyebrow">Jenteck / Live</div><h1>Go live on <span style="color:var(--jenteck-cyan)">Jenteck.</span></h1>
+  app.innerHTML = `<div class="landing-head"><div><div class="eyebrow">Jenteck / Live</div><h1>Live right now</h1>
+  <p class="sub">Watch current broadcasts or start one from your camera or screen.</p></div><a class="btn" style="text-decoration:none;display:inline-block" href="/Live/${encodeURIComponent(me.id)}/">Go live</a></div>
+  <div id="streams" class="grid"><div class="empty">Checking for live broadcasts…</div></div><p class="refresh-note" id="refreshNote">Updates automatically.</p>
+  <div class="section-gap"><div class="eyebrow">Broadcast from your browser</div><p class="sub">Your stream goes directly from your device to viewers. Keep the live room open while broadcasting.</p>
   <p class="sub">Stream your camera or screen straight from your browser. Viewers watch at <code>jenteck.co.uk/Live/&lt;your Jenteck Media id&gt;/</code>.</p>
-  <p><a class="btn" style="text-decoration:none;display:inline-block" href="/Live/${encodeURIComponent(me.id)}/">Go live</a>
-  <a class="btn ghost" style="text-decoration:none;display:inline-block;margin-left:8px" href="/media/">Back to Media</a></p>`;
+  <p><a class="btn ghost" style="text-decoration:none;display:inline-block" href="/media/">Back to Media</a></p></div>`;
+  const loadStreams = async () => {
+    try {
+      const { streams } = await liveApi('list');
+      const box = $('#streams');
+      box.innerHTML = streams.length ? streams.map(stream => `<a class="card stream-card" href="${stream.url}"><div class="thumb"><span class="badge">LIVE</span><div class="avatar">${esc((stream.name || 'J').slice(0, 1).toUpperCase())}</div></div><h3>${esc(stream.title)}</h3><p>${esc(stream.name)}</p><span class="watch">Watch stream</span></a>`).join('') : '<div class="empty"><h2>No one is live yet</h2><div>Start a broadcast and it appears here automatically.</div></div>';
+      $('#refreshNote').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · refreshes every 15 seconds.`;
+    } catch (error) {
+      $('#streams').innerHTML = `<div class="err">${esc(error.message || 'Live streams are unavailable right now.')}</div>`;
+    }
+  };
+  loadStreams();
+  setInterval(loadStreams, 15000);
 }
 
 // ---- room -----------------------------------------------------------------
@@ -138,7 +153,7 @@ const cleanText = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, '').trim
 
 // ---- host (broadcaster) ---------------------------------------------------
 function setupHost(myId) {
-  let source = 'camera', stream = null, peer = null, live = false, title = '', registered = false, heartbeat = null;
+  let source = 'camera', stream = null, peer = null, live = false, title = '', registered = false, heartbeat = null, peerReadyTimer = null;
   const viewers = new Map(); // peerId -> { conn, call }
   const history = [];
   overlay('You are offline', 'Pick Camera or Screen, add a title, then go live.');
@@ -181,6 +196,7 @@ function setupHost(myId) {
     overlay('Going live…'); $('#overlay').hidden = true;
     peer = new Peer(hostPeerId(myId), PEER_CONFIG);
     peer.on('open', async () => {
+      clearTimeout(peerReadyTimer); peerReadyTimer = null;
       try { await liveApi('start', { method: 'POST', body: JSON.stringify({ title, peerId: peer.id }) }); }
       catch (error) { cleanup(); btn.disabled = false; overlay('Could not start Live', error.message); return; }
       registered = true; live = true; $('#title').textContent = title; $('#liveBadge').hidden = false; pushCount();
@@ -188,16 +204,24 @@ function setupHost(myId) {
       btn.textContent = 'End stream'; btn.classList.add('stop'); btn.disabled = false; btn.onclick = stop;
       stream.getVideoTracks()[0]?.addEventListener('ended', stop); // browser "stop sharing" button
     });
+    peerReadyTimer = setTimeout(() => {
+      if (live || !peer) return;
+      cleanup(); btn.disabled = false; overlay('Could not connect to Live', 'The live connection took too long to start. Check your connection and try again.');
+    }, 12000);
     peer.on('connection', onViewer);
     peer.on('disconnected', () => { if (live) peer.reconnect(); });
     peer.on('error', e => {
       if (e.type === 'unavailable-id') { cleanup(); overlay('Already live', "You're already streaming from another tab or device. End that one first."); btn.disabled = false; }
-      else if (e.type !== 'peer-unavailable') console.warn('Live error', e);
+      else if (e.type !== 'peer-unavailable') {
+        console.warn('Live error', e);
+        if (!live) { clearTimeout(peerReadyTimer); peerReadyTimer = null; cleanup(); btn.disabled = false; overlay('Could not connect to Live', 'The live service could not establish a connection. Try again.'); }
+      }
     });
   }
 
   function cleanup() {
     if (registered) { registered = false; clearInterval(heartbeat); heartbeat = null; liveApi('stop', { method: 'POST', body: '{}', keepalive: true }).catch(() => {}); }
+    clearTimeout(peerReadyTimer); peerReadyTimer = null;
     live = false; setCount(null); $('#liveBadge').hidden = true;
     broadcast({ t: 'end' });
     viewers.forEach(v => { try { v.call?.close(); v.conn.close(); } catch {} }); viewers.clear();
