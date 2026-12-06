@@ -92,7 +92,6 @@ const liveApi = (path, options = {}) => fetch('/api/media/live/' + path, { ...op
 // /Live/ -> landing,  /Live/<jenteck-media-user-id>/ -> that creator's live room (same id as /media/?profile=<id>)
 const parts = location.pathname.split('/').filter(Boolean);
 const roomId = parts[0]?.toLowerCase() === 'live' && parts[1] ? decodeURIComponent(parts[1]) : null;
-roomId ? renderRoom(roomId) : renderLanding();
 
 function renderLanding() {
   $('#navLive').classList.add('active');
@@ -282,5 +281,7 @@ function setupViewer(streamerId) {
   peer.on('error', e => { if (e.type === 'peer-unavailable') offline(); else console.warn('Live error', e); });
   addEventListener('pagehide', () => { try { conn?.close(); peer?.destroy(); } catch {} });
 }
+
+roomId ? renderRoom(roomId) : renderLanding();
 </script>
 </body></html>

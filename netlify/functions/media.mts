@@ -113,8 +113,8 @@ export default async function handler(req: Request) {
       const userId = clean(url.searchParams.get("userId"), 120);
       const [profile] = await db.select({ id: profiles.userId, name: profiles.name }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
       const [session] = await db.select().from(liveSessions).where(eq(liveSessions.userId, userId)).limit(1);
-      const current = session[0];
-      return json({ live: !!profile && liveIsFresh(current), session: profile && liveIsFresh(current) ? { title: current.title, name: profile.name, url: `/Live/${encodeURIComponent(userId)}/` } : null });
+      const current = session;
+      return json({ live: !!profile && !!liveIsFresh(current), session: profile && liveIsFresh(current) ? { title: current.title, name: profile.name, url: `/Live/${encodeURIComponent(userId)}/` } : null });
     }
     if (action === "live/list" && req.method === "GET") {
       const [sessions, profileRows] = await Promise.all([
