@@ -8,6 +8,16 @@ export const profiles = pgTable("profiles", {
   lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// A short-lived presence record shared by Jenteck Live and Media profiles.
+// The browser refreshes lastHeartbeat while the peer-to-peer room is open.
+export const liveSessions = pgTable("live_sessions", {
+  userId: text("user_id").primaryKey().references(() => profiles.userId, { onDelete: "cascade" }),
+  title: text().notNull(),
+  peerId: text("peer_id").notNull(),
+  lastHeartbeat: timestamp("last_heartbeat", { withTimezone: true }).defaultNow().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // Messages for public rooms ("room:general") and direct messages ("dm:<idA>:<idB>")
 export const messages = pgTable(
   "messages",
