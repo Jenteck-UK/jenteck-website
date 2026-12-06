@@ -1,0 +1,16 @@
+{
+  "name": "jenteck",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.11",
+    "@netlify/database": "^2.0.1",
+    "@netlify/edge-functions": "^4.0.3",
+    "@netlify/functions": "^6.0.3",
+    "@netlify/identity": "^2.0.0",
+    "drizzle-orm": "^1.0.0-beta.22"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^1.0.0-beta.22"
+  }
+}

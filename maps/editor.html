@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Jenteck Maps Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+body { margin:0; font-family:Arial; }
+
+#map {
+  height:70vh;
+  width:100%;
+}
+
+.panel {
+  padding:10px;
+  background:#161b22;
+  color:white;
+}
+
+input {
+  width:100%;
+  padding:8px;
+  margin:5px 0;
+}
+
+button {
+  padding:10px;
+  background:#00d4ff;
+  border:none;
+  border-radius:6px;
+  font-weight:bold;
+  width:100%;
+}
+</style>
+</head>
+
+<body>
+
+<div style="padding:10px 16px;background:#080c1a;border-bottom:1px solid #1e2a4a;"><a href='/classroom/' style="color:#00d4ff;text-decoration:none;font:13px Arial,sans-serif;">Jenteck Classroom</a></div>
+
+<div id="map"></div>
+
+<div class="panel">
+
+<input id="name" placeholder="Place name">
+
+<button onclick="savePlace()">Save Place</button>
+
+<button onclick="window.location.href='index.html'">Back to Map</button>
+
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+let map = L.map('map').setView([20, 0], 2);
+let selectedLatLng = null;
+
+// OSM tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+// Click to place marker
+map.on('click', function(e){
+  selectedLatLng = e.latlng;
+
+  L.marker(e.latlng).addTo(map);
+});
+
+// Save place
+function savePlace(){
+
+  let name = document.getElementById("name").value;
+
+  if(!selectedLatLng){
+    alert("Click map first");
+    return;
+  }
+
+  let places = JSON.parse(localStorage.getItem("places") || "[]");
+
+  places.push({
+    name:name,
+    lat:selectedLatLng.lat,
+    lng:selectedLatLng.lng
+  });
+
+  localStorage.setItem("places", JSON.stringify(places));
+
+  alert("Saved!");
+}
+
+</script>
+
+</body>
+</html>

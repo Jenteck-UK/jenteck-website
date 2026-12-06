@@ -1,0 +1,218 @@
+
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Jenteck Browser Lite</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f1020;
+  color: #ffffff;
+}
+
+.wrap {
+  padding: 14px;
+}
+
+.header {
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.sub {
+  font-size: 12px;
+  opacity: 0.75;
+  margin-bottom: 12px;
+}
+
+.card {
+  background: #171833;
+  padding: 12px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: none;
+  margin-bottom: 8px;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: none;
+  background: #6d5efc;
+  color: white;
+  font-weight: bold;
+}
+
+.link {
+  display: block;
+  background: #23244b;
+  color: white;
+  text-decoration: none;
+  padding: 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.hint {
+  font-size: 12px;
+  opacity: 0.75;
+  line-height: 1.4;
+}
+
+.kid {
+  display: none;
+}
+
+.kid-mode {
+  background:#001a33;
+}
+
+.kid-mode .adult {
+  display:none;
+}
+
+.kid-mode .kid {
+  display:block;
+}
+</style>
+</head>
+
+<body>
+<div style="background:#080c1a;padding:10px 16px;border-bottom:1px solid #1e2a4a;display:flex;align-items:center;justify-content:space-between;"><a href='/' style='color:#6d5efc;text-decoration:none;font-family:Arial,sans-serif;font-size:13px;font-weight:600;'>← Jenteck Home</a><span style="font-family:Arial,sans-serif;font-size:13px;color:#6b7db3;">Jenteck Browser · <a href='/classroom/' style='color:#6d5efc;text-decoration:none;'>Classroom</a></span></div>
+
+<div class="wrap">
+
+<div class="header">Jenteck Browser</div>
+<div class="sub">Lite • Opera Mini Compatible</div>
+
+<!-- MODE BUTTON -->
+<div class="card">
+<button onclick="toggleKidMode()" id="modeBtn">Enable Kid Mode</button>
+</div>
+
+<!-- SEARCH -->
+<div class="card">
+<form action="https://www.google.com/search" method="get">
+<input type="text" name="q" placeholder="Search the web">
+<button type="submit">Search</button>
+</form>
+<div class="hint">
+Uses Google Search for maximum compatibility.
+</div>
+</div>
+
+<!-- OPEN SITE -->
+<div class="card">
+<input id="siteBox" type="text" placeholder="Type a website (example: google.com)">
+<button onclick="openSite()">Open Site</button>
+<div class="hint">
+Opens real websites when possible.
+</div>
+</div>
+
+<!-- QUICK LINKS NORMAL -->
+<div class="card adult">
+<a class="link" href="https://google.com">Google</a>
+<a class="link" href="https://youtube.com">YouTube</a>
+<a class="link" href="https://wikipedia.org">Wikipedia</a>
+<a class="link" href="https://bbc.co.uk">BBC</a>
+<a class="link" href="https://reddit.com">Reddit</a>
+</div>
+
+<!-- QUICK LINKS KIDS -->
+<div class="card kid">
+<a class="link" href="https://www.kiddle.co">Kiddle Search</a>
+<a class="link" href="https://pbskids.org">PBS Kids</a>
+<a class="link" href="https://www.coolmathgames.com">Cool Math Games</a>
+<a class="link" href="https://kids.nationalgeographic.com">NatGeo Kids</a>
+<a class="link" href="https://scratch.mit.edu">Scratch Coding</a>
+</div>
+
+<div class="card">
+<div class="hint">
+Built for ultra-low-end devices.<br>
+Barbie phone tested. Mum approved™.
+</div>
+</div>
+
+</div>
+
+<script>
+
+let kidMode = localStorage.getItem("kidMode") === "true";
+
+function toggleKidMode(){
+
+kidMode = !kidMode;
+
+localStorage.setItem("kidMode", kidMode);
+
+applyMode();
+
+}
+
+function applyMode(){
+
+if(kidMode){
+
+document.body.classList.add("kid-mode");
+
+document.getElementById("modeBtn").innerText="Disable Kid Mode";
+
+}else{
+
+document.body.classList.remove("kid-mode");
+
+document.getElementById("modeBtn").innerText="Enable Kid Mode";
+
+}
+
+}
+
+function openSite(){
+
+let input = document.getElementById("siteBox").value.trim();
+if(!input) return;
+
+if(/^(javascript|data|vbscript|file):/i.test(input)){
+  alert("Blocked unsafe URL scheme.");
+  return;
+}
+
+if(input.includes(".") && !input.includes(" ")){
+
+if(!/^https?:\/\//i.test(input)){
+input="https://" + input;
+}
+
+window.location.href=input;
+
+}else{
+
+window.location.href="https://www.google.com/search?q=" + encodeURIComponent(input);
+
+}
+
+}
+
+applyMode();
+
+</script>
+
+</body>
+</html>

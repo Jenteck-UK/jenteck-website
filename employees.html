@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jenteck — Team</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c1a;
+      --surface: #0e1428;
+      --card: #121830;
+      --border: #1e2a4a;
+      --accent: #6d5efc;
+      --accent2: #00d4ff;
+      --accent3: #fc5e8a;
+      --text: #e8eaf6;
+      --muted: #6b7db3;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(109,94,252,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(109,94,252,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Glow orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb1 { width: 500px; height: 500px; background: var(--accent); top: -100px; left: -100px; animation: drift1 12s ease-in-out infinite alternate; }
+    .orb2 { width: 400px; height: 400px; background: var(--accent2); bottom: 0; right: -100px; animation: drift2 15s ease-in-out infinite alternate; }
+    .orb3 { width: 300px; height: 300px; background: var(--accent3); top: 50%; left: 50%; animation: drift3 10s ease-in-out infinite alternate; }
+
+    @keyframes drift1 { to { transform: translate(60px, 80px); } }
+    @keyframes drift2 { to { transform: translate(-60px, -80px); } }
+    @keyframes drift3 { to { transform: translate(-40px, 60px); } }
+
+    /* Nav */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(8,12,26,0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      color: white;
+      font-family: 'Orbitron', monospace;
+      box-shadow: 0 0 20px rgba(109,94,252,0.5);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--text);
+      background: var(--border);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 160px 24px 80px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(109,94,252,0.1);
+      border: 1px solid rgba(109,94,252,0.3);
+      border-radius: 100px;
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--accent2);
+      font-weight: 500;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .hero-badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--accent2);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(40px, 8vw, 80px);
+      font-weight: 900;
+      letter-spacing: 4px;
+      background: linear-gradient(135deg, #fff 0%, var(--accent2) 50%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .hero-sub {
+      font-size: clamp(16px, 2.5vw, 20px);
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.6;
+      margin-bottom: 40px;
+      animation: fadeUp 0.8s ease both;
+      animation-delay: 0.2s;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Section */
+    section {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(22px, 4vw, 32px);
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 40px;
+    }
+
+    /* Team grid */
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 32px;
+    }
+
+    .employee-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .employee-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(109,94,252,0.06), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+      border-radius: 20px;
+    }
+
+    .employee-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+      box-shadow: 0 12px 40px rgba(109,94,252,0.2);
+    }
+
+    .employee-card:hover::before { opacity: 1; }
+
+    .avatar {
+      width: 120px;
+      height: 120px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      margin: 0 auto;
+      box-shadow: 0 8px 24px rgba(109,94,252,0.3);
+      overflow: hidden;
+      object-fit: cover;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .employee-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .employee-role {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent2);
+      text-align: center;
+    }
+
+    .employee-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    /* Footer */
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer span {
+      font-family: 'Orbitron', monospace;
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+      nav { padding: 12px 16px; }
+      .nav-links { display: none; }
+      .hero { padding: 120px 16px 60px; }
+      .team-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <nav>
+    <a class='nav-logo' href='/'>
+      <div class="logo-icon">J</div>
+      JENTECK
+    </a>
+    <ul class="nav-links">
+      <li><a href='/'>Home</a></li>
+      <li><a href='/browser/'>Browser</a></li>
+      <li><a href='/ai/'>AI</a></li>
+      <li><a href='/messenger/'>Messenger</a></li>
+      <li><a href='/classroom/'>Classroom</a></li>
+      <li><a href='/maps/'>Maps</a></li>
+      <li><a href='/cards/'>Cards</a></li>
+      <li><a href='/hosting/'>Hosting</a></li>
+      <li><a href='/employees.html' class="active">Team</a></li>
+    </ul>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-badge">✦ Meet the team behind Jenteck</div>
+    <h1>OUR TEAM</h1>
+    <p class="hero-sub">Talented individuals building the future of technology. Dedicated to innovation, creativity, and excellence.</p>
+  </div>
+
+  <section>
+    <div class="section-label">Leadership</div>
+    <div class="section-title">Meet the Visionaries</div>
+
+    <div class="team-grid">
+      <div class="employee-card">
+        <div class="avatar"><img src="/jenson.jpg" alt="Jenson"></div>
+        <div class="employee-name">JENSON</div>
+        <div class="employee-role">Founder / CEO</div>
+        <p class="employee-desc">Jenson is Jenteck's founder and CEO. With relentless drive and a passion for disruptive technology, Jenson steers the company's strategic growth, product innovation, and global vision. Under his leadership, Jenteck has expanded into a comprehensive ecosystem of futuristic apps and services.</p>
+      </div>
+      <div class="employee-card">
+        <div class="avatar"><img src="/alex.jpg" alt="Alex"></div>
+        <div class="employee-name">ALEX</div>
+        <div class="employee-role">Co-CEO / Chief Design Officer</div>
+        <p class="employee-desc">Alex is the creative visionary behind Jenteck's iconic design system. With a passion for elegant interfaces and seamless user experiences, Alex leads the design direction across all Jenteck products. Their ability to blend aesthetics with functionality has shaped Jenteck into the visually stunning ecosystem it is today. When not pushing pixels, Alex explores emerging design trends and advocates for inclusive, accessible design principles.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>© 2026 <span>JENTECK</span> · jenteck.co.uk · Built with 💜</p>
+  </footer>
+
+</body>
+</html>

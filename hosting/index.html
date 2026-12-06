@@ -1,0 +1,690 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Host Your Site — Jenteck</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c1a;
+      --surface: #0e1428;
+      --card: #121830;
+      --border: #1e2a4a;
+      --accent: #6d5efc;
+      --accent2: #00d4ff;
+      --accent3: #fc5e8a;
+      --text: #e8eaf6;
+      --muted: #6b7db3;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(109,94,252,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(109,94,252,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb1 { width: 500px; height: 500px; background: var(--accent); top: -100px; left: -100px; animation: drift1 12s ease-in-out infinite alternate; }
+    .orb2 { width: 400px; height: 400px; background: var(--accent2); bottom: 0; right: -100px; animation: drift2 15s ease-in-out infinite alternate; }
+    .orb3 { width: 300px; height: 300px; background: var(--accent3); top: 50%; left: 50%; animation: drift3 10s ease-in-out infinite alternate; }
+
+    @keyframes drift1 { to { transform: translate(60px, 80px); } }
+    @keyframes drift2 { to { transform: translate(-60px, -80px); } }
+    @keyframes drift3 { to { transform: translate(-40px, 60px); } }
+
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(8,12,26,0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      color: white;
+      font-family: 'Orbitron', monospace;
+      box-shadow: 0 0 20px rgba(109,94,252,0.5);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--text);
+      background: var(--border);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-content {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 140px 24px 80px;
+    }
+
+    .page-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,212,255,0.1);
+      border: 1px solid rgba(0,212,255,0.3);
+      border-radius: 100px;
+      padding: 6px 16px;
+      font-size: 12px;
+      color: var(--accent2);
+      font-weight: 500;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .page-badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--accent2);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .page-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, #fff 0%, var(--accent2) 50%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+      margin-bottom: 16px;
+      animation: fadeUp 0.7s ease both;
+      animation-delay: 0.1s;
+    }
+
+    .page-desc {
+      font-size: 16px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 40px;
+      animation: fadeUp 0.8s ease both;
+      animation-delay: 0.2s;
+    }
+
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      animation: fadeUp 0.9s ease both;
+      animation-delay: 0.3s;
+    }
+
+    .form-card h2 {
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      border-color: var(--accent);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    .subdomain-input-wrapper {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .subdomain-input-wrapper:focus-within {
+      border-color: var(--accent);
+    }
+
+    .subdomain-input-wrapper input {
+      border: none;
+      background: transparent;
+      border-radius: 0;
+      flex: 1;
+    }
+
+    .subdomain-input-wrapper input:focus {
+      border-color: transparent;
+    }
+
+    .subdomain-suffix {
+      padding: 12px 16px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      background: rgba(109,94,252,0.08);
+      border-left: 1px solid var(--border);
+    }
+
+    .availability-status {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      min-height: 20px;
+      transition: all 0.2s;
+    }
+
+    .status-available {
+      color: #10d48e;
+    }
+
+    .status-unavailable {
+      color: var(--accent3);
+    }
+
+    .status-checking {
+      color: var(--accent2);
+    }
+
+    .status-hint {
+      color: var(--muted);
+    }
+
+    .btn-submit {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 24px rgba(109,94,252,0.4);
+      margin-top: 8px;
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(109,94,252,0.6);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .success-message {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .success-message .success-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .success-message h3 {
+      font-family: 'Orbitron', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #10d48e;
+    }
+
+    .success-message p {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .info-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      margin-top: 40px;
+      animation: fadeUp 1s ease both;
+      animation-delay: 0.4s;
+    }
+
+    .info-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .info-card .info-icon {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+
+    .info-card h4 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .info-card p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer span {
+      font-family: 'Orbitron', monospace;
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+      nav { padding: 12px 16px; }
+      .nav-links { display: none; }
+      .form-card { padding: 24px 18px; }
+      .page-content { padding: 120px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <nav>
+    <a class='nav-logo' href='/'>
+      <div class="logo-icon">J</div>
+      JENTECK
+    </a>
+    <ul class="nav-links">
+      <li><a href='/browser/'>Browser</a></li>
+      <li><a href='/ai/'>AI</a></li>
+      <li><a href='/messenger/'>Messenger</a></li>
+      <li><a href='/classroom/'>Classroom</a></li>
+      <li><a href='/maps/'>Maps</a></li>
+      <li><a href='/cards/'>Cards</a></li>
+      <li><a class='active' href='/hosting/'>Hosting</a></li>
+    </ul>
+  </nav>
+
+  <div class="page-content">
+    <div class="page-badge">Free Subdomain Hosting</div>
+    <h1 class="page-title">HOST YOUR SITE</h1>
+    <p class="page-desc">Want your own site on a Jenteck subdomain? Request a <strong style="color:var(--accent2)">yourname.jenteck.co.uk</strong> subdomain and get hosted for free. Fill out the form below and a request will be sent for review.</p>
+
+    <div class="form-card">
+      <h2>Request a Subdomain</h2>
+
+      <form id='hosting-form' method='POST' name='subdomain-request' data-netlify='true' netlify-honeypot='bot-field'>
+        <input type="hidden" name="form-name" value="subdomain-request" />
+        <p style="display:none">
+          <label>Don't fill this out: <input name="bot-field" /></label>
+        </p>
+
+        <div class="form-group">
+          <label for="subdomain">Desired Subdomain</label>
+          <div class="subdomain-input-wrapper">
+            <input type="text" id="subdomain" name="subdomain" placeholder="yourname" required pattern="[a-z0-9\-]+" title="Only lowercase letters, numbers, and hyphens allowed" />
+            <span class="subdomain-suffix">.jenteck.co.uk</span>
+          </div>
+          <div id="availability-status" class="availability-status status-hint">Enter a subdomain name to check availability</div>
+        </div>
+
+        <div class="form-group">
+          <label for="name">Your Name</label>
+          <input type="text" id="name" name="name" placeholder="e.g. John Smith" required />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <label for="site-type">What type of site?</label>
+          <select id="site-type" name="site-type" required>
+            <option value="" disabled selected>Select a type...</option>
+            <option value="personal">Personal / Portfolio (Static / Jamstack)</option>
+            <option value="project">Web App / Side Project (Serverless / Edge)</option>
+            <option value="business">Small Business (Static HTML / Modern JS)</option>
+            <option value="docs">Documentation / Static Site</option>
+            <option value="other">Other Modern Static Site</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="stack">Architecture &amp; Security Stack</label>
+          <select id="stack" name="stack" required>
+            <option value="static-html" selected>Static HTML / CSS / JS (Recommended)</option>
+            <option value="serverless">Jamstack + Serverless / Edge Functions</option>
+            <option value="spa">Modern Frontend Framework (React, Vue, Astro, Svelte)</option>
+          </select>
+          <div class="availability-status status-hint" style="margin-top:6px;">🔒 Jenteck uses a hardened static &amp; serverless edge architecture. Legacy server-side CMS/scripting runtimes are not permitted.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="description">Tell us about your site</label>
+          <textarea id="description" name="description" placeholder="Briefly describe what your site will be about..." required></textarea>
+          <div id="security-status" class="availability-status" style="display:none;"></div>
+        </div>
+
+        <input type="hidden" name="subject" value="New subdomain hosting request: %{formName}" />
+
+        <button type="submit" class="btn-submit" id="submit-btn">
+          Submit Hosting Request
+        </button>
+      </form>
+
+      <div class="success-message" id="success-message">
+        <div class="success-icon">&#10003;</div>
+        <h3>Request Submitted!</h3>
+        <p>Your subdomain hosting request has been sent for review. You will hear back at the email address you provided. Thanks for choosing Jenteck!</p>
+      </div>
+    </div>
+
+    <div class="info-cards">
+      <div class="info-card">
+        <div class="info-icon">&#9889;</div>
+        <h4>Fast Setup</h4>
+        <p>Once approved, your subdomain will be live within 24 hours.</p>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">&#127760;</div>
+        <h4>Free Subdomain</h4>
+        <p>Get a yourname.jenteck.co.uk address completely free.</p>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">&#128274;</div>
+        <h4>Zero-Trust Edge Security</h4>
+        <p>Every subdomain is protected by TLS encryption, strict security headers, and serverless isolation with zero legacy CMS attack surface.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>&copy; 2026 <span>JENTECK</span> &middot; jenteck.co.uk &middot; Built with &#128156;</p>
+  </footer>
+
+  <script>
+    // Reserved subdomains that cannot be requested
+    const RESERVED = [
+      'www', 'mail', 'admin', 'api', 'app', 'dev',
+      'staging', 'test', 'ns1', 'ns2', 'auth', 'identity',
+      'edge', 'functions', 'dashboard', 'portal', 'secure', 'cdn',
+      'static', 'assets', 'media', 'images', 'status', 'support',
+      'help', 'docs', 'store', 'shop', 'pay', 'billing'
+    ];
+
+    const subdomainInput = document.getElementById('subdomain');
+    const descriptionInput = document.getElementById('description');
+    const securityStatusEl = document.getElementById('security-status');
+    const statusEl = document.getElementById('availability-status');
+    const submitBtn = document.getElementById('submit-btn');
+    const form = document.getElementById('hosting-form');
+    const successMessage = document.getElementById('success-message');
+
+    let checkTimeout;
+    let isAvailable = false;
+    let isSecureStack = true;
+
+    const UNSUPPORTED_TECH_REGEX = /\b(php|wordpress|wp-admin|wp-content|cpanel|phpmyadmin|xmlrpc|joomla|drupal)\b/i;
+
+    descriptionInput.addEventListener('input', function () {
+      if (UNSUPPORTED_TECH_REGEX.test(this.value)) {
+        isSecureStack = false;
+        securityStatusEl.style.display = 'block';
+        securityStatusEl.className = 'availability-status status-unavailable';
+        securityStatusEl.textContent = 'Legacy server-side runtimes and CMS platforms are not supported for security reasons. Please use static HTML, Jamstack, or serverless functions.';
+      } else {
+        isSecureStack = true;
+        securityStatusEl.style.display = 'none';
+        securityStatusEl.textContent = '';
+      }
+      updateSubmitButton();
+    });
+
+    subdomainInput.addEventListener('input', function () {
+      // Force lowercase and strip invalid chars
+      this.value = this.value.toLowerCase().replace(/[^a-z0-9\-]/g, '');
+
+      const value = this.value.trim();
+
+      clearTimeout(checkTimeout);
+
+      if (!value) {
+        statusEl.className = 'availability-status status-hint';
+        statusEl.textContent = 'Enter a subdomain name to check availability';
+        isAvailable = false;
+        updateSubmitButton();
+        return;
+      }
+
+      if (value.length < 3) {
+        statusEl.className = 'availability-status status-hint';
+        statusEl.textContent = 'Subdomain must be at least 3 characters';
+        isAvailable = false;
+        updateSubmitButton();
+        return;
+      }
+
+      if (value.startsWith('-') || value.endsWith('-')) {
+        statusEl.className = 'availability-status status-unavailable';
+        statusEl.textContent = 'Subdomain cannot start or end with a hyphen';
+        isAvailable = false;
+        updateSubmitButton();
+        return;
+      }
+
+      statusEl.className = 'availability-status status-checking';
+      statusEl.textContent = 'Checking availability...';
+
+      checkTimeout = setTimeout(function () {
+        checkAvailability(value);
+      }, 500);
+    });
+
+    function checkAvailability(subdomain) {
+      // Check against reserved names
+      if (RESERVED.includes(subdomain)) {
+        statusEl.className = 'availability-status status-unavailable';
+        statusEl.textContent = subdomain + '.jenteck.co.uk is reserved and not available';
+        isAvailable = false;
+        updateSubmitButton();
+        return;
+      }
+
+      // DNS lookup via public DNS-over-HTTPS to check if subdomain already exists
+      fetch('https://dns.google/resolve?name=' + encodeURIComponent(subdomain + '.jenteck.co.uk') + '&type=A')
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          // Status 3 = NXDOMAIN (does not exist) — available
+          // If Answer array exists, it has DNS records — taken
+          if (data.Answer && data.Answer.length > 0) {
+            statusEl.className = 'availability-status status-unavailable';
+            statusEl.textContent = subdomain + '.jenteck.co.uk is already taken';
+            isAvailable = false;
+          } else {
+            statusEl.className = 'availability-status status-available';
+            statusEl.textContent = subdomain + '.jenteck.co.uk is available!';
+            isAvailable = true;
+          }
+          updateSubmitButton();
+        })
+        .catch(function () {
+          // If DNS check fails, allow submission anyway
+          statusEl.className = 'availability-status status-available';
+          statusEl.textContent = subdomain + '.jenteck.co.uk appears to be available!';
+          isAvailable = true;
+          updateSubmitButton();
+        });
+    }
+
+    function updateSubmitButton() {
+      submitBtn.disabled = !(isAvailable && isSecureStack);
+    }
+
+    // Handle form submission via AJAX
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      if (!isAvailable || !isSecureStack) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      var formData = new FormData(form);
+
+      fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(formData).toString()
+      })
+        .then(function (response) {
+          if (response.ok) {
+            form.style.display = 'none';
+            successMessage.style.display = 'block';
+          } else {
+            throw new Error('Submission failed');
+          }
+        })
+        .catch(function () {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Hosting Request';
+          alert('Something went wrong. Please try again.');
+        });
+    });
+
+    // Initial state
+    updateSubmitButton();
+  </script>
+
+</body>
+</html>

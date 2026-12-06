@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jenteck Card Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c1a;
+      --surface: #0e1428;
+      --card: #121830;
+      --border: #1e2a4a;
+      --accent: #f59e0b;
+      --accent2: #fcd34d;
+      --text: #e8eaf6;
+      --muted: #6b7db3;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(245,158,11,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,158,11,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px;
+      background: rgba(8,12,26,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-family: 'Orbitron', monospace; font-size: 16px; font-weight: 900; letter-spacing: 2px; }
+    .logo-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #f59e0b, #fcd34d); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; color: #000; font-family: 'Orbitron', monospace; }
+    .back-link { color: var(--muted); text-decoration: none; font-size: 14px; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); transition: all 0.2s; }
+    .back-link:hover { color: var(--text); border-color: var(--accent); }
+
+    .container { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 40px 24px; }
+
+    h1 { font-family: 'Orbitron', monospace; font-size: 28px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, #fff, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+
+    /* Add card form */
+    .add-form {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 32px;
+    }
+
+    .form-title { font-family: 'Orbitron', monospace; font-size: 14px; font-weight: 700; color: var(--accent); letter-spacing: 1px; margin-bottom: 16px; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-row.full { grid-template-columns: 1fr; }
+    .form-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+    label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+
+    input, textarea, select {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .color-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 2px solid transparent;
+      cursor: pointer; transition: all 0.2s; outline: none;
+    }
+    .color-btn.active { border-color: white; transform: scale(1.2); }
+
+    .btn-add {
+      background: linear-gradient(135deg, var(--accent), #d97706);
+      color: #000;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 28px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 12px;
+      box-shadow: 0 4px 16px rgba(245,158,11,0.3);
+    }
+    .btn-add:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(245,158,11,0.5); }
+
+    /* Search */
+    .search-bar {
+      display: flex; gap: 12px; margin-bottom: 24px;
+    }
+    .search-bar input { flex: 1; }
+
+    /* Cards grid */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+
+    .jcard {
+      border-radius: 16px;
+      padding: 20px;
+      position: relative;
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: all 0.3s;
+      animation: fadeIn 0.3s ease both;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .jcard:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+
+    .jcard-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .jcard-icon { font-size: 28px; }
+    .jcard-actions { display: flex; gap: 6px; opacity: 0; transition: opacity 0.2s; }
+    .jcard:hover .jcard-actions { opacity: 1; }
+
+    .btn-icon {
+      background: rgba(0,0,0,0.3); border: none; color: white; width: 28px; height: 28px;
+      border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    .btn-icon:hover { background: rgba(255,255,255,0.15); }
+    .btn-delete:hover { background: rgba(252,94,138,0.3) !important; }
+
+    .jcard-name { font-family: 'Orbitron', monospace; font-size: 14px; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; }
+    .jcard-type { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; margin-bottom: 10px; }
+    .jcard-desc { font-size: 13px; opacity: 0.8; line-height: 1.5; margin-bottom: 12px; }
+    .jcard-footer { display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: 0.6; }
+
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty-state .emoji { font-size: 48px; margin-bottom: 16px; display: block; }
+    .empty-state p { font-size: 15px; }
+
+    @media (max-width: 600px) {
+      .form-row, .form-row.three { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a class='nav-logo' href='/'>
+      <div class="logo-icon">J</div>
+      JENTECK
+    </a>
+    <a class='back-link' href='/'>← Home</a>
+  </nav>
+
+  <div class="container">
+    <h1>CARD MANAGER</h1>
+    <p class="subtitle">Create and manage your Jenteck cards</p>
+
+    <!-- Add Form -->
+    <div class="add-form">
+      <div class="form-title">✦ Create New Card</div>
+
+      <div class="form-row">
+        <div>
+          <label>Card Name</label>
+          <input type="text" id="cardName" placeholder="e.g. Jenteck Browser">
+        </div>
+        <div>
+          <label>Type / Category</label>
+          <input type="text" id="cardType" placeholder="e.g. App, Game, Tool">
+        </div>
+      </div>
+
+      <div class="form-row full">
+        <div>
+          <label>Description</label>
+          <textarea id="cardDesc" placeholder="What is this card about?"></textarea>
+        </div>
+      </div>
+
+      <div class="form-row three">
+        <div>
+          <label>Icon / Emoji</label>
+          <input type="text" id="cardIcon" placeholder="🌐" maxlength="4">
+        </div>
+        <div>
+          <label>Link (optional)</label>
+          <input type="text" id="cardLink" placeholder="https://...">
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="cardStatus">
+            <option value="Active">Active</option>
+            <option value="Beta">Beta</option>
+            <option value="Coming Soon">Coming Soon</option>
+            <option value="Archived">Archived</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label>Card Colour</label>
+        <div class="color-row" id="colorRow">
+          <button class="color-btn active" style="background:#6d5efc" data-color="#6d5efc,#4f46e5"></button>
+          <button class="color-btn" style="background:#00d4ff" data-color="#00d4ff,#0099cc"></button>
+          <button class="color-btn" style="background:#fc5e8a" data-color="#fc5e8a,#e0405e"></button>
+          <button class="color-btn" style="background:#10d48e" data-color="#10d48e,#059669"></button>
+          <button class="color-btn" style="background:#f59e0b" data-color="#f59e0b,#d97706"></button>
+          <button class="color-btn" style="background:#a855f7" data-color="#a855f7,#7c3aed"></button>
+          <button class="color-btn" style="background:#f97316" data-color="#f97316,#ea580c"></button>
+          <button class="color-btn" style="background:#64748b" data-color="#64748b,#475569"></button>
+        </div>
+      </div>
+
+      <button class="btn-add" onclick="addCard()">+ Add Card</button>
+    </div>
+
+    <!-- Search -->
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="🔍  Search cards..." oninput="renderCards()">
+    </div>
+
+    <!-- Cards -->
+    <div class="cards-grid" id="cardsGrid"></div>
+  </div>
+
+  <script>
+    let cards = JSON.parse(localStorage.getItem('jenteck-cards') || '[]');
+    let selectedColor = '#6d5efc,#4f46e5';
+
+    // Preload with Jenteck apps
+    if (cards.length === 0) {
+      cards = [
+        { id: 1, name: 'Browser', type: 'App', desc: 'Lightweight browser with Kid Mode.', icon: '🌐', link: '../browser/index.html', status: 'Active', color: '#6d5efc,#4f46e5', created: Date.now() },
+        { id: 2, name: 'Jenteck AI', type: 'App', desc: 'Gemini-powered AI assistant.', icon: '🤖', link: '../ai/index.html', status: 'Active', color: '#00d4ff,#0099cc', created: Date.now() },
+        { id: 3, name: 'Messenger', type: 'App', desc: 'Secure real-time Jenteck chat.', icon: '💬', link: '../messenger/index.html', status: 'Active', color: '#fc5e8a,#e0405e', created: Date.now() },
+        { id: 5, name: 'Classroom', type: 'App', desc: 'Shared classes, slides, documents and polls.', icon: '▦', link: '../classroom/index.html', status: 'Active', color: '#739b81,#3f6853', created: Date.now() },
+        { id: 4, name: 'Maps', type: 'App', desc: 'Interactive map editor.', icon: '🗺️', link: '../maps/index.html', status: 'Active', color: '#10d48e,#059669', created: Date.now() },
+      ];
+      save();
+    }
+
+    document.querySelectorAll('.color-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedColor = btn.dataset.color;
+      };
+    });
+
+    function save() { localStorage.setItem('jenteck-cards', JSON.stringify(cards)); }
+
+    function addCard() {
+      const name = document.getElementById('cardName').value.trim();
+      if (!name) { alert('Please enter a card name!'); return; }
+      const card = {
+        id: Date.now(),
+        name,
+        type: document.getElementById('cardType').value.trim() || 'Card',
+        desc: document.getElementById('cardDesc').value.trim(),
+        icon: document.getElementById('cardIcon').value.trim() || '🃏',
+        link: document.getElementById('cardLink').value.trim(),
+        status: document.getElementById('cardStatus').value,
+        color: selectedColor,
+        created: Date.now()
+      };
+      cards.unshift(card);
+      save();
+      renderCards();
+      // Reset form
+      ['cardName','cardType','cardDesc','cardIcon','cardLink'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('cardStatus').value = 'Active';
+    }
+
+    function deleteCard(id) {
+      if (!confirm('Delete this card?')) return;
+      cards = cards.filter(c => c.id !== id);
+      save();
+      renderCards();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeLink(url) {
+      const trimmed = String(url || '').trim();
+      if (!trimmed) return '';
+      if (/^(https?:\/\/|\/|\.\.\/)/i.test(trimmed)) return escapeHtml(trimmed);
+      return '';
+    }
+
+    function renderCards() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = cards.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        c.type.toLowerCase().includes(q) ||
+        c.desc.toLowerCase().includes(q)
+      );
+      const grid = document.getElementById('cardsGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span class="emoji">🃏</span><p>No cards yet. Create your first one above!</p></div>`;
+        return;
+      }
+      grid.innerHTML = filtered.map(c => {
+        const [c1, c2] = (c.color || '#6d5efc,#4f46e5').split(',').map(escapeHtml);
+        const safeHref = sanitizeLink(c.link);
+        const cardLink = safeHref ? `href="${safeHref}" rel="noopener noreferrer"` : '';
+        const wrapper = safeHref ? 'a' : 'div';
+        return `
+          <${wrapper} class="jcard" ${cardLink} style="background:linear-gradient(135deg,${c1}18,${c2}10);border-color:${c1}30;" ${safeHref ? 'target="_blank"' : ''}>
+            <div class="jcard-header">
+              <div class="jcard-icon">${escapeHtml(c.icon)}</div>
+              <div class="jcard-actions">
+                <button class="btn-icon btn-delete" onclick="event.preventDefault();deleteCard(${Number(c.id)})" title="Delete">🗑</button>
+              </div>
+            </div>
+            <div class="jcard-name" style="color:${c1}">${escapeHtml(c.name)}</div>
+            <div class="jcard-type" style="color:${c1}">${escapeHtml(c.type)}</div>
+            ${c.desc ? `<div class="jcard-desc">${escapeHtml(c.desc)}</div>` : ''}
+            <div class="jcard-footer">
+              <span style="background:${c1}22;color:${c1};padding:3px 8px;border-radius:6px;font-weight:600;">${escapeHtml(c.status)}</span>
+              <span>${new Date(c.created).toLocaleDateString('en-GB')}</span>
+            </div>
+          </${wrapper}>
+        `;
+      }).join('');
+    }
+
+    renderCards();
+  </script>
+
+</body>
+</html>

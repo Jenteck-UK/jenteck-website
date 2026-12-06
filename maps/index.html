@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Jenteck Maps</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+body { margin:0; font-family:Arial; }
+
+#map {
+  height:85vh;
+  width:100%;
+}
+
+.topbar {
+  padding:10px;
+  background:#0d1117;
+  color:white;
+  text-align:center;
+}
+
+input {
+  width:90%;
+  padding:8px;
+  margin-top:5px;
+  border-radius:6px;
+  border:none;
+}
+
+button {
+  padding:8px;
+  margin-top:5px;
+  background:#00d4ff;
+  border:none;
+  border-radius:6px;
+  font-weight:bold;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+<div style="background:#080c1a;padding:10px 16px;border-bottom:1px solid #1e2a4a;display:flex;align-items:center;justify-content:space-between;"><a href='/' style='color:#10d48e;text-decoration:none;font-family:Arial,sans-serif;font-size:13px;font-weight:600;'>← Jenteck Home</a><span style="font-family:Arial,sans-serif;font-size:13px;color:#6b7db3;">Jenteck Maps · <a href='/classroom/' style='color:#10d48e;text-decoration:none;'>Classroom</a></span></div>
+
+<div class="topbar">
+Jenteck Maps<br>
+
+<input id="searchBox" placeholder="Search location">
+<br>
+<button onclick="searchLocation()">Search</button>
+<button onclick="getLocation()">My Location</button>
+<br>
+<button onclick="window.location.href='editor.html'">Open Editor</button>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+let map = L.map('map').setView([20, 0], 2);
+
+// OpenStreetMap tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+// Load saved markers
+function loadMarkers(){
+  let places = JSON.parse(localStorage.getItem("places") || "[]");
+
+  places.forEach(p => {
+    const popup = L.popup().setContent(document.createTextNode(String(p.name || 'Saved place')));
+    L.marker([p.lat, p.lng])
+      .addTo(map)
+      .bindPopup(popup);
+  });
+}
+
+// SEARCH (Nominatim)
+async function searchLocation(){
+
+  let query = document.getElementById("searchBox").value;
+
+  let url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`;
+
+  let res = await fetch(url);
+  let data = await res.json();
+
+  if(data.length > 0){
+    let lat = data[0].lat;
+    let lon = data[0].lon;
+
+    map.setView([lat, lon], 13);
+
+    const popup = L.popup().setContent(document.createTextNode(query));
+    L.marker([lat, lon])
+      .addTo(map)
+      .bindPopup(popup)
+      .openPopup();
+  } else {
+    alert("Location not found");
+  }
+}
+
+// GPS LOCATION
+function getLocation(){
+
+  if(navigator.geolocation){
+
+    navigator.geolocation.getCurrentPosition(pos => {
+
+      let lat = pos.coords.latitude;
+      let lon = pos.coords.longitude;
+
+      map.setView([lat, lon], 13);
+
+      L.marker([lat, lon])
+        .addTo(map)
+        .bindPopup("You are here")
+        .openPopup();
+
+    }, () => {
+      alert("Location permission denied");
+    });
+
+  } else {
+    alert("Geolocation not supported");
+  }
+}
+
+loadMarkers();
+
+</script>
+
+</body>
+</html>
