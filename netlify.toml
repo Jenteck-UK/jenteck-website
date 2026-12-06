@@ -13,6 +13,11 @@
 
 # Jenteck Live: /Live/<Jenteck Media user id>/ is that creator's live room
 [[redirects]]
+  from = "/Live"
+  to = "/Live/index.html"
+  status = 200
+
+[[redirects]]
   from = "/Live/*"
   to = "/Live/index.html"
   status = 200

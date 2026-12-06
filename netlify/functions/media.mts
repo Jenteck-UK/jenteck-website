@@ -3,7 +3,7 @@ import { getStore } from "@netlify/blobs";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../../db/index.js";
-import { mediaComments, mediaCommentReactions, mediaFollows, mediaPosts, mediaReactions, mediaReposts, profiles } from "../../db/schema.js";
+import { liveSessions, mediaComments, mediaCommentReactions, mediaFollows, mediaPosts, mediaReactions, mediaReposts, profiles } from "../../db/schema.js";
 import { requireAccount } from "../../lib/account.js";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -35,18 +35,23 @@ async function profileMap(ids: string[]) {
 async function shapePosts(rows: any[], accountId: string) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
-  const [reactionRows, repostRows, followRows, names] = await Promise.all([
+  const [reactionRows, repostRows, followRows, names, liveRows] = await Promise.all([
     db.select().from(mediaReactions).where(inArray(mediaReactions.postId, ids)),
     db.select().from(mediaReposts).where(inArray(mediaReposts.postId, ids)),
     db.select().from(mediaFollows).where(eq(mediaFollows.followerId, accountId)),
     profileMap(rows.map((row) => row.authorId)),
+    db.select().from(liveSessions).where(inArray(liveSessions.userId, rows.map((row) => row.authorId))),
   ]);
+  const liveByUser = new Map(liveRows.filter((row) => Date.now() - new Date(row.lastHeartbeat).getTime() < 45_000).map((row) => [row.userId, row]));
   return rows.map((post) => {
     const reactions = reactionRows.filter((r) => r.postId === post.id);
     const mine = reactions.find((r) => r.userId === accountId);
-    return { ...post, authorName: names.get(post.authorId) ?? "Jenteck user", mediaUrl: `/api/media/assets/${post.mediaKey}`, thumbnailUrl: post.thumbnailKey ? `/api/media/assets/${post.thumbnailKey}` : null, likes: reactions.filter((r) => r.kind === "like").length, dislikes: reactions.filter((r) => r.kind === "dislike").length, myReaction: mine?.kind ?? null, reposts: repostRows.filter((r) => r.postId === post.id).length, reposted: repostRows.some((r) => r.postId === post.id && r.userId === accountId), followingAuthor: followRows.some((f) => f.followingId === post.authorId), nextCursor: cursorOf(post.createdAt, post.id) };
+    const live = liveByUser.get(post.authorId);
+    return { ...post, authorName: names.get(post.authorId) ?? "Jenteck user", mediaUrl: `/api/media/assets/${post.mediaKey}`, thumbnailUrl: post.thumbnailKey ? `/api/media/assets/${post.thumbnailKey}` : null, likes: reactions.filter((r) => r.kind === "like").length, dislikes: reactions.filter((r) => r.kind === "dislike").length, myReaction: mine?.kind ?? null, reposts: repostRows.filter((r) => r.postId === post.id).length, reposted: repostRows.some((r) => r.postId === post.id && r.userId === accountId), followingAuthor: followRows.some((f) => f.followingId === post.authorId), authorLive: live ? { title: live.title, url: `/Live/${encodeURIComponent(post.authorId)}/` } : null, nextCursor: cursorOf(post.createdAt, post.id) };
   });
 }
+
+function liveIsFresh(row: any) { return row && Date.now() - new Date(row.lastHeartbeat).getTime() < 45_000; }
 async function getPost(idOrSlug: string) {
   const numeric = Number(idOrSlug);
   const [post] = await db.select().from(mediaPosts).where(Number.isInteger(numeric) && numeric > 0 ? eq(mediaPosts.id, numeric) : eq(mediaPosts.slug, idOrSlug)).limit(1);
@@ -94,13 +99,37 @@ export default async function handler(req: Request) {
       const userId = decodeURIComponent(action.slice(8));
       const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId));
       if (!profile) return json({ error: "Profile not found." }, 404);
-      const [posts, followers, following, follows] = await Promise.all([
+      const [posts, followers, following, follows, session] = await Promise.all([
         db.select().from(mediaPosts).where(eq(mediaPosts.authorId, userId)).orderBy(desc(mediaPosts.createdAt), desc(mediaPosts.id)).limit(30),
         db.select({ id: mediaFollows.id }).from(mediaFollows).where(eq(mediaFollows.followingId, userId)),
         db.select({ id: mediaFollows.id }).from(mediaFollows).where(eq(mediaFollows.followerId, userId)),
         db.select({ id: mediaFollows.id }).from(mediaFollows).where(and(eq(mediaFollows.followerId, account.id), eq(mediaFollows.followingId, userId))),
+        db.select().from(liveSessions).where(eq(liveSessions.userId, userId)).limit(1),
       ]);
-      return json({ profile: { id: profile.userId, name: profile.name, followers: followers.length, following: following.length, isFollowing: follows.length > 0, isSelf: profile.userId === account.id }, posts: await shapePosts(posts, account.id) });
+      const live = liveIsFresh(session[0]) ? { title: session[0].title, url: `/Live/${encodeURIComponent(userId)}/` } : null;
+      return json({ profile: { id: profile.userId, name: profile.name, followers: followers.length, following: following.length, isFollowing: follows.length > 0, isSelf: profile.userId === account.id, live }, posts: await shapePosts(posts, account.id) });
+    }
+    if (action === "live/status" && req.method === "GET") {
+      const userId = clean(url.searchParams.get("userId"), 120);
+      const [profile] = await db.select({ id: profiles.userId, name: profiles.name }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+      const [session] = await db.select().from(liveSessions).where(eq(liveSessions.userId, userId)).limit(1);
+      return json({ live: !!profile && liveIsFresh(session), session: profile && liveIsFresh(session) ? { title: session.title, name: profile.name, url: `/Live/${encodeURIComponent(userId)}/` } : null });
+    }
+    if (action === "live/start" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const title = clean(body.title, 100) || `${account.name} is live`;
+      const peerId = clean(body.peerId, 180);
+      if (!peerId) return json({ error: "A live connection is required." }, 400);
+      await db.insert(liveSessions).values({ userId: account.id, title, peerId }).onConflictDoUpdate({ target: liveSessions.userId, set: { title, peerId, lastHeartbeat: sql`now()` } });
+      return json({ ok: true, url: `/Live/${encodeURIComponent(account.id)}/` });
+    }
+    if (action === "live/heartbeat" && req.method === "POST") {
+      await db.update(liveSessions).set({ lastHeartbeat: sql`now()` }).where(eq(liveSessions.userId, account.id));
+      return json({ ok: true });
+    }
+    if (action === "live/stop" && req.method === "POST") {
+      await db.delete(liveSessions).where(eq(liveSessions.userId, account.id));
+      return json({ ok: true });
     }
     if (req.method === "POST" && action === "upload") {
       const form = await req.formData();

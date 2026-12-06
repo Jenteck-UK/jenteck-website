@@ -75,7 +75,7 @@ import { initAuth, openAuthModal, onAuthChange, getUser } from '/assets/jenteck-
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const PEER_CONFIG = { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+const PEER_CONFIG = { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
 const MAX_VIEWERS = 8;   // peer-to-peer: the broadcaster uploads one copy per viewer
 const hostPeerId = id => 'jenteck-live-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
 const app = $('#app');
@@ -86,6 +86,7 @@ if (!me) { await openAuthModal('login', 'Sign in to use Jenteck Live.'); me = aw
 if (!me) location.replace('/?returnTo=' + encodeURIComponent(location.pathname));
 onAuthChange(() => location.reload());
 const myName = me.name || me.email?.split('@')[0] || 'Jenteck user';
+const liveApi = (path, options = {}) => fetch('/api/media/live/' + path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } }).then(async r => { const data = await r.json().catch(() => ({})); if (!r.ok) throw Error(data.error || 'Live service is unavailable.'); return data; });
 
 // /Live/ -> landing,  /Live/<jenteck-media-user-id>/ -> that creator's live room (same id as /media/?profile=<id>)
 const parts = location.pathname.split('/').filter(Boolean);
@@ -105,7 +106,7 @@ function renderRoom(id) {
   const isSelf = id === me.id;
   const mediaProfile = '/media/?profile=' + encodeURIComponent(id);
   app.innerHTML = `<div class="room"><section>
-    <div class="stage"><video id="video" autoplay playsinline ${isSelf ? 'muted' : ''}></video>
+    <div class="stage"><video id="video" autoplay playsinline controls muted></video>
       <div class="overlay" id="overlay"><div><h2 id="ovTitle">Connecting…</h2><div id="ovText"></div></div></div></div>
     <div class="meta"><div class="avatar" id="avatar">J</div>
       <div class="who"><h2 id="title">${isSelf ? 'Your stream' : 'Jenteck Live'}</h2><small><a href="${mediaProfile}">View Jenteck Media profile</a></small></div>
@@ -137,7 +138,7 @@ const cleanText = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, '').trim
 
 // ---- host (broadcaster) ---------------------------------------------------
 function setupHost(myId) {
-  let source = 'camera', stream = null, peer = null, live = false, title = '';
+  let source = 'camera', stream = null, peer = null, live = false, title = '', registered = false, heartbeat = null;
   const viewers = new Map(); // peerId -> { conn, call }
   const history = [];
   overlay('You are offline', 'Pick Camera or Screen, add a title, then go live.');
@@ -155,7 +156,8 @@ function setupHost(myId) {
   function onViewer(conn) {
     conn.on('open', () => {
       if (viewers.size >= MAX_VIEWERS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
-      const call = peer.call(conn.peer, stream);
+      const call = peer.call(conn.peer, stream, { metadata: { title } });
+      call.on('error', () => drop(conn.peer));
       viewers.set(conn.peer, { conn, call });
       conn.send({ t: 'hello', title, name: myName, history });
       pushCount();
@@ -178,8 +180,11 @@ function setupHost(myId) {
     $('#video').srcObject = stream; hideOverlay();
     overlay('Going live…'); $('#overlay').hidden = true;
     peer = new Peer(hostPeerId(myId), PEER_CONFIG);
-    peer.on('open', () => {
-      live = true; $('#title').textContent = title; $('#liveBadge').hidden = false; pushCount();
+    peer.on('open', async () => {
+      try { await liveApi('start', { method: 'POST', body: JSON.stringify({ title, peerId: peer.id }) }); }
+      catch (error) { cleanup(); btn.disabled = false; overlay('Could not start Live', error.message); return; }
+      registered = true; live = true; $('#title').textContent = title; $('#liveBadge').hidden = false; pushCount();
+      heartbeat = setInterval(() => liveApi('heartbeat', { method: 'POST', body: '{}' }).catch(() => {}), 15000);
       btn.textContent = 'End stream'; btn.classList.add('stop'); btn.disabled = false; btn.onclick = stop;
       stream.getVideoTracks()[0]?.addEventListener('ended', stop); // browser "stop sharing" button
     });
@@ -192,6 +197,7 @@ function setupHost(myId) {
   }
 
   function cleanup() {
+    if (registered) { registered = false; clearInterval(heartbeat); heartbeat = null; liveApi('stop', { method: 'POST', body: '{}', keepalive: true }).catch(() => {}); }
     live = false; setCount(null); $('#liveBadge').hidden = true;
     broadcast({ t: 'end' });
     viewers.forEach(v => { try { v.call?.close(); v.conn.close(); } catch {} }); viewers.clear();
@@ -204,7 +210,7 @@ function setupHost(myId) {
     const b = $('#goLive'); b.textContent = 'Go live'; b.classList.remove('stop'); b.onclick = start;
   }
   $('#goLive').onclick = start;
-  addEventListener('pagehide', () => { if (live) cleanup(); });
+  addEventListener('pagehide', () => { if (live || registered) cleanup(); });
 }
 
 // ---- viewer ---------------------------------------------------------------
