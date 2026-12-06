@@ -50,6 +50,9 @@ h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk";margin:10px 0 8px}
 .meta .who{min-width:0;flex:1}.meta h2{margin:0;font:600 20px "Space Grotesk";overflow-wrap:anywhere}
 .meta small{color:var(--muted)}
 .controls{display:flex;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.audio-controls{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:11px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+.audio-controls[hidden]{display:none}.audio-controls input[type=range]{width:130px;accent-color:var(--jenteck-cyan)}
+.audio-state{margin-left:auto;color:var(--muted);font-size:12px}.audio-state.ready{color:#7ee6bd}
 .controls input[type=text]{flex:1;min-width:180px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{background:var(--bg);border:0;color:var(--muted);padding:10px 14px}
@@ -152,6 +155,7 @@ function renderRoom(id) {
       <div class="who"><h2 id="title">${isSelf ? 'Your stream' : 'Jenteck Live'}</h2><small><a href="${mediaProfile}">View Jenteck Media profile</a></small></div>
       <span id="liveBadge" class="badge" hidden>LIVE</span><span id="count" class="note" hidden></span>
       <button class="btn ghost" id="share">Share link</button></div>
+    ${!isSelf ? `<div class="audio-controls" id="audioControls" hidden><button class="btn ghost" id="soundBtn" type="button">Enable sound</button><label for="volume">Volume</label><input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Stream volume"><span class="audio-state" id="audioState">Waiting for audio…</span></div>` : ''}
     ${isSelf ? `<div class="controls">
       <input type="text" id="titleInput" maxlength="100" placeholder="What are you streaming?">
       <div class="seg"><button id="srcCam" class="on" type="button">Camera</button><button id="srcScreen" type="button">Screen</button></div>
@@ -358,8 +362,31 @@ function setupHost(myId) {
 function setupViewer(streamerId) {
   const video = $('#video');
   const liveFrame = $('#liveFrame');
+  const audioControls = $('#audioControls');
+  const soundBtn = $('#soundBtn');
+  const volume = $('#volume');
+  const audioState = $('#audioState');
   const viewerId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   let pc = null, currentSessionId = null, pollTimer = null, polling = false, lastMsgId = 0, gotWebRtcStream = false, negotiating = false;
+
+  video.volume = 1;
+  volume?.addEventListener('input', () => {
+    video.volume = Number(volume.value);
+    video.muted = video.volume === 0;
+    if (video.volume > 0) video.play().catch(() => {});
+  });
+  soundBtn?.addEventListener('click', () => {
+    video.muted = false;
+    video.volume = Math.max(Number(volume?.value || 1), 0.8);
+    if (volume) volume.value = String(video.volume);
+    video.play().then(() => {
+      soundBtn.textContent = 'Sound on';
+      audioState.textContent = 'Audio enabled';
+      audioState.classList.add('ready');
+    }).catch(() => {
+      audioState.textContent = 'Tap the video to enable sound';
+    });
+  });
 
   liveFrame.onload = () => {
     if (!gotWebRtcStream && currentSessionId) {
@@ -418,13 +445,25 @@ function setupViewer(streamerId) {
       gotWebRtcStream = true;
       liveFrame.hidden = true;
       video.srcObject = mediaStream;
+      audioControls.hidden = false;
+      if (event.track.kind === 'audio') {
+        audioState.textContent = 'Audio available';
+        audioState.classList.add('ready');
+      }
+      video.muted = false;
+      video.volume = Number(volume?.value || 1);
       hideOverlay();
       video.play().catch(() => {
         overlay('Tap to watch with sound', 'Your browser paused autoplay.');
         $('#overlay').onclick = () => {
           video.muted = false;
-          video.play().catch(() => {});
-          hideOverlay();
+          video.volume = Math.max(Number(volume?.value || 1), 0.8);
+          if (volume) volume.value = String(video.volume);
+          video.play().then(() => {
+            soundBtn && (soundBtn.textContent = 'Sound on');
+            audioState && (audioState.textContent = 'Audio enabled');
+            hideOverlay();
+          }).catch(() => {});
         };
       });
     };
