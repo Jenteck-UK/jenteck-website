@@ -160,7 +160,7 @@ function renderRoom(id) {
       <input type="text" id="titleInput" maxlength="100" placeholder="What are you streaming?">
       <div class="seg"><button id="srcCam" class="on" type="button">Camera</button><button id="srcScreen" type="button">Screen</button></div>
       <button class="btn" id="goLive">Go live</button></div>
-      <p class="note">Connected via Jenteck Live server (supports up to ${MAX_VIEWERS} concurrent WebRTC viewers plus live relay). Keep this tab open while you're live.</p>` : ''}
+      <p class="note">Connected via Jenteck Live server (supports up to ${MAX_VIEWERS} concurrent WebRTC viewers plus live relay). Screen streams also request your microphone; keep this tab open while you're live.</p>` : ''}
     </section>
     <aside class="chat"><h3>Live chat</h3><div class="msgs" id="msgs"></div>
       <form id="chatForm"><input id="chatInput" maxlength="300" placeholder="Say something…" autocomplete="off"><button class="btn" type="submit">Send</button></form></aside></div>`;
@@ -185,7 +185,7 @@ const cleanText = (v, n) => String(v ?? '').replace(/[\u0000-\u001F]/g, '').trim
 
 // ---- host (broadcaster) ---------------------------------------------------
 function setupHost(myId) {
-  let source = 'camera', stream = null, live = false, title = '', registered = false, pollTimer = null, polling = false, repoll = false, lastMsgId = 0;
+  let source = 'camera', stream = null, live = false, title = '', registered = false, pollTimer = null, polling = false, repoll = false, lastMsgId = 0, captureCleanup = null;
   const peers = new Map(); // signalId -> RTCPeerConnection
   const handledOffers = new Set();
   const pendingAnswers = [];
@@ -286,12 +286,50 @@ function setupHost(myId) {
   async function start() {
     const btn = $('#goLive'); btn.disabled = true;
     try {
-      stream = source === 'screen'
-        ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
-        : await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+      if (source === 'screen') {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        let micStream = null;
+        let audioContext = null;
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const audioTracks = [];
+          let mixedTrack = null;
+
+          const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+          if (displayStream.getAudioTracks().length && AudioContextCtor) {
+            audioContext = new AudioContextCtor();
+            await audioContext.resume().catch(() => {});
+            const destination = audioContext.createMediaStreamDestination();
+            [displayStream, micStream].forEach(audioStream => {
+              audioContext.createMediaStreamSource(audioStream).connect(destination);
+            });
+            mixedTrack = destination.stream.getAudioTracks()[0];
+          } else {
+            mixedTrack = micStream.getAudioTracks()[0];
+          }
+          if (mixedTrack) audioTracks.push(mixedTrack);
+
+          stream = new MediaStream([...displayStream.getVideoTracks(), ...audioTracks]);
+          captureCleanup = () => {
+            displayStream.getTracks().forEach(track => track.stop());
+            micStream.getTracks().forEach(track => track.stop());
+            audioContext?.close().catch(() => {});
+            captureCleanup = null;
+          };
+        } catch (error) {
+          displayStream.getTracks().forEach(track => track.stop());
+          micStream?.getTracks().forEach(track => track.stop());
+          audioContext?.close().catch(() => {});
+          throw error;
+        }
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+      }
     } catch {
       btn.disabled = false;
-      alert('Could not access your camera, mic or screen. Check browser permissions and try again.');
+      alert(source === 'screen'
+        ? 'Could not access your screen or microphone. Allow both permissions and try again.'
+        : 'Could not access your camera or microphone. Check browser permissions and try again.');
       return;
     }
     title = cleanText($('#titleInput').value, 100) || `${myName} is live`;
@@ -339,6 +377,8 @@ function setupHost(myId) {
     peers.clear();
     handledOffers.clear();
     pendingAnswers.length = 0;
+    captureCleanup?.();
+    captureCleanup = null;
     stream?.getTracks().forEach(t => t.stop());
     stream = null;
     $('#video').srcObject = null;
