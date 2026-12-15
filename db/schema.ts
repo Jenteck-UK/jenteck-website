@@ -8,6 +8,13 @@ export const profiles = pgTable("profiles", {
   lastSeen: timestamp("last_seen", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// Email addresses that are permanently barred from creating or using a Jenteck account.
+export const blockedEmails = pgTable("blocked_emails", {
+  email: text().primaryKey(),
+  reason: text().notNull().default("Account access revoked"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 // A short-lived presence record shared by Jenteck Live and Media profiles.
 // The browser refreshes lastHeartbeat while the peer-to-peer room is open.
 export const liveSessions = pgTable("live_sessions", {

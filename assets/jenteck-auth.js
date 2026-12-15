@@ -138,6 +138,11 @@ async function onSubmit(e) {
       finish(user);
     } else if (mode === 'signup') {
       if (!name) throw new Error('Please choose a display name.');
+      const blockRes = await fetch(`/api/account/check-email?email=${encodeURIComponent(email)}`);
+      if (blockRes.ok) {
+        const blockData = await blockRes.json().catch(() => ({}));
+        if (blockData.blocked) throw new Error('This email address cannot be used to create a Jenteck account.');
+      }
       const checkRes = await fetch(`/api/messenger/check-username?name=${encodeURIComponent(name)}`);
       if (checkRes.ok) {
         const checkData = await checkRes.json().catch(() => ({}));
