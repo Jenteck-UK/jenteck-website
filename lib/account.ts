@@ -1,7 +1,7 @@
 import { getUser, type User } from "@netlify/identity";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { profiles } from "../db/schema.js";
+import { blockedEmails, profiles } from "../db/schema.js";
 
 export function displayName(user: User): string {
   const metaName = user.userMetadata?.full_name;
@@ -37,6 +37,16 @@ async function resolveUniqueName(userId: string, desiredName: string): Promise<s
 export async function requireAccount() {
   const user = await getUser();
   if (!user) return null;
+
+  const email = user.email?.trim().toLowerCase() ?? "";
+  if (email) {
+    const [blocked] = await db
+      .select({ email: blockedEmails.email })
+      .from(blockedEmails)
+      .where(eq(blockedEmails.email, email))
+      .limit(1);
+    if (blocked) return null;
+  }
 
   const name = await resolveUniqueName(user.id, displayName(user));
   await db
